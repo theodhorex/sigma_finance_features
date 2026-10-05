@@ -1,341 +1,362 @@
+export const dynamic = "force-dynamic";
+
+import { prisma } from "@/lib/prisma";
+import AppShell from "@/components/AppShell";
 import {
-  LayoutDashboard,
-  Factory,
-  Box,
-  Folder,
-  Users,
-  Moon,
-  Bell,
-  ChevronDown,
-  Package,
-  ArrowUpRight,
-  Pencil,
-  FileText,
-  ListTodo,
-  ExternalLink,
-  Eye,
-  CheckCircle2,
-  AlertCircle
+  TrendingUp,
+  TrendingDown,
+  Scale,
+  Boxes,
+  FileUp,
 } from "lucide-react";
-import Image from "next/image";
+import Link from "next/link";
+import FinancialReport from "@/components/FinancialReport";
+import FinancialChart from "@/components/FinancialChart";
+import PdfGenerator from "@/components/PdfGenerator";
 
-export default function Home() {
+// ─── Helpers ─────────────────────────────────────────────
+
+function formatRp(val: number) {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(val);
+}
+
+function calcNilaiBuku(
+  hargaBeli: number,
+  nilaiResidu: number,
+  umurThn: number,
+  tahunPembelian: Date
+): number {
+  const now = new Date();
+  const bulanBerjalan =
+    (now.getFullYear() - tahunPembelian.getFullYear()) * 12 +
+    (now.getMonth() - tahunPembelian.getMonth());
+  const umurBulan = umurThn * 12;
+  const depBulanan = (hargaBeli - nilaiResidu) / umurBulan;
+  const nilaiBuku = hargaBeli - depBulanan * Math.min(bulanBerjalan, umurBulan);
+  return Math.max(nilaiResidu, nilaiBuku);
+}
+
+function monthName(month: number) {
+  return new Date(2000, month).toLocaleString("id-ID", { month: "long" });
+}
+
+const STATUS_COLOR: Record<string, string> = {
+  PROCESSED: "text-emerald-400 bg-emerald-400/10",
+  PENDING: "text-yellow-400 bg-yellow-400/10",
+  FAILED: "text-rose-400 bg-rose-400/10",
+};
+
+// ─── Server Component ─────────────────────────────────────
+
+export default async function DashboardPage() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+
+  const startOfMonth = new Date(year, month, 1);
+  const endOfMonth = new Date(year, month + 1, 0, 23, 59, 59, 999);
+  const range = { gte: startOfMonth, lte: endOfMonth };
+
+  // ── Fetch semua data secara paralel ───────────────────
+  const [pemasukanAgg, pengeluaranAgg, allAset, topKategori, recentBatches] =
+    await Promise.all([
+      prisma.pemasukan.aggregate({
+        _sum: { diterima: true },
+        _count: { id: true },
+        where: { tanggal: range },
+      }),
+      prisma.pengeluaran.aggregate({
+        _sum: { nominal: true },
+        _count: { id: true },
+        where: { tanggal: range },
+      }),
+      prisma.aset.findMany({
+        select: {
+          hargaBeli: true,
+          nilaiResidu: true,
+          umurEkonomisThn: true,
+          tahunPembelian: true,
+        },
+      }),
+      prisma.pengeluaran.groupBy({
+        by: ["kategori"],
+        _sum: { nominal: true },
+        _count: { id: true },
+        where: { tanggal: range },
+        orderBy: { _sum: { nominal: "desc" } },
+        take: 5,
+      }),
+      prisma.uploadBatch.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 8,
+        include: {
+          _count: { select: { pemasukan: true, pengeluaran: true, aset: true } },
+        },
+      }),
+    ]);
+
+  const totalPemasukan = Number(pemasukanAgg._sum.diterima ?? 0);
+  const totalPengeluaran = Number(pengeluaranAgg._sum.nominal ?? 0);
+  const net = totalPemasukan - totalPengeluaran;
+
+  const totalNilaiBuku = allAset.reduce(
+    (acc, a) =>
+      acc +
+      calcNilaiBuku(
+        Number(a.hargaBeli),
+        Number(a.nilaiResidu),
+        a.umurEkonomisThn,
+        new Date(a.tahunPembelian)
+      ),
+    0
+  );
+
+  const summaryCards = [
+    {
+      label: "Total Pemasukan",
+      sublabel: `${monthName(month)} ${year}`,
+      value: formatRp(totalPemasukan),
+      count: `${pemasukanAgg._count.id} transaksi`,
+      icon: TrendingUp,
+      color: "text-emerald-400",
+      bg: "bg-emerald-400/10",
+      border: "border-emerald-400/20",
+      href: "/detail/pemasukan",
+    },
+    {
+      label: "Total Pengeluaran",
+      sublabel: `${monthName(month)} ${year}`,
+      value: formatRp(totalPengeluaran),
+      count: `${pengeluaranAgg._count.id} transaksi`,
+      icon: TrendingDown,
+      color: "text-rose-400",
+      bg: "bg-rose-400/10",
+      border: "border-rose-400/20",
+      href: "/detail/pengeluaran",
+    },
+    {
+      label: "Net (Laba / Rugi)",
+      sublabel: `${monthName(month)} ${year}`,
+      value: formatRp(net),
+      count: net >= 0 ? "Surplus" : "Defisit",
+      icon: Scale,
+      color: net >= 0 ? "text-blue-400" : "text-orange-400",
+      bg: net >= 0 ? "bg-blue-400/10" : "bg-orange-400/10",
+      border: net >= 0 ? "border-blue-400/20" : "border-orange-400/20",
+      href: null, // tidak ada halaman khusus untuk net
+    },
+    {
+      label: "Nilai Buku Aset",
+      sublabel: `${allAset.length} aset terdaftar`,
+      value: formatRp(totalNilaiBuku),
+      count: "Nilai setelah depresiasi",
+      icon: Boxes,
+      color: "text-purple-400",
+      bg: "bg-purple-400/10",
+      border: "border-purple-400/20",
+      href: "/detail/aset",
+    },
+  ];
+
   return (
-    <div className="flex w-full h-full min-h-screen bg-[#0b1016] text-white font-sans">
-      {/* Sidebar */}
-      <aside className="w-64 bg-[#111823] flex flex-col border-r border-[#1e293b]">
-        <div className="p-6">
-          <div className="flex flex-col text-2xl font-bold tracking-widest text-white leading-tight">
-            SIGMA
-            <span className="text-sm font-medium tracking-wide text-gray-400 -mt-1">
-              ICHIBOT
-            </span>
-          </div>
-        </div>
-
-        <nav className="flex-1 px-4 space-y-1 mt-2">
-          <a
-            href="#"
-            className="flex items-center justify-between px-4 py-2.5 bg-white text-black rounded-lg group"
-          >
-            <div className="flex items-center gap-3">
-              <LayoutDashboard className="w-5 h-5" />
-              <span className="font-medium text-sm">Dashboard</span>
-            </div>
-          </a>
-
-          {[
-            { name: "Production", icon: Factory },
-            { name: "Ichicraft", icon: Box },
-            { name: "Project", icon: Folder },
-            { name: "HRD", icon: Users },
-          ].map((item) => (
-            <a
-              key={item.name}
-              href="#"
-              className="flex items-center justify-between px-4 py-2.5 text-gray-400 hover:text-white hover:bg-[#1a222f] rounded-lg transition-colors"
-            >
-              <div className="flex items-center gap-3">
-                <item.icon className="w-5 h-5" />
-                <span className="font-medium text-sm">{item.name}</span>
+    <AppShell
+      title="Dashboard"
+      description="Ringkasan keuangan dan aktivitas terkini"
+    >
+      {/* ── Summary Cards ─────────────────────────────── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
+        {summaryCards.map((card) => {
+          const inner = (
+            <>
+              <div className="flex items-start justify-between mb-4">
+                <div>
+                  <p className="text-xs text-gray-400 font-medium">{card.label}</p>
+                  <p className="text-[11px] text-gray-600 mt-0.5">{card.sublabel}</p>
+                </div>
+                <div className={`w-9 h-9 rounded-lg ${card.bg} flex items-center justify-center`}>
+                  <card.icon className={`w-5 h-5 ${card.color}`} />
+                </div>
               </div>
-              <ChevronDown className="w-4 h-4 opacity-50 -rotate-90" />
-            </a>
-          ))}
-        </nav>
+              <p className={`text-xl font-bold ${card.color}`}>{card.value}</p>
+              <div className="flex items-center justify-between mt-1">
+                <p className="text-xs text-gray-500">{card.count}</p>
+                {card.href && <p className="text-[10px] text-gray-600 group-hover:text-gray-400 transition-colors">Lihat detail →</p>}
+              </div>
+            </>
+          );
 
-        <div className="p-4 border-t border-[#1e293b] text-[10px] text-gray-500 leading-tight">
-          SISTEM INFORMASI MANAJERIAL &<br />
-          ADMINISTRASI ICHIBOT
-          <div className="mt-1">Powered by Ichibot 2026</div>
-        </div>
-      </aside>
+          const cls = `group bg-[#111823] border ${card.border} rounded-xl p-5 ${card.href ? "cursor-pointer hover:border-opacity-60 hover:bg-[#141e2a] transition-all" : ""}`;
 
-      {/* Main Content */}
-      <main className="flex-1 flex flex-col h-screen overflow-hidden">
-        {/* Header */}
-        <header className="h-20 flex items-center justify-between px-8 bg-[#111823] border-b border-[#1e293b]">
-          <div className="flex items-center gap-4">
-            <div className="w-8 h-8 rounded bg-[#1a222f] flex items-center justify-center border border-[#2d3748]">
-              <LayoutDashboard className="w-5 h-5 text-gray-300" />
-            </div>
+          return card.href ? (
+            <Link key={card.label} href={card.href} className={cls}>{inner}</Link>
+          ) : (
+            <div key={card.label} className={cls}>{inner}</div>
+          );
+        })}
+      </div>
+
+      {/* ── Main Grid ─────────────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        {/* Top Kategori Pengeluaran */}
+        <div className="lg:col-span-5 bg-[#111823] border border-[#1e293b] rounded-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#1e293b] flex items-center justify-between">
             <div>
-              <h1 className="text-lg font-semibold text-white leading-tight">
-                Dashboard
-              </h1>
-              <p className="text-xs text-gray-400">
-                Temukan semua informasi penting pekerjaan anda disini
-              </p>
+              <p className="text-sm font-semibold text-white">Top Kategori Pengeluaran</p>
+              <p className="text-[11px] text-gray-500 mt-0.5">{monthName(month)} {year}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-6">
-            <button className="text-gray-400 hover:text-white transition-colors">
-              <Moon className="w-5 h-5" />
-            </button>
-            <div className="relative cursor-pointer text-gray-400 hover:text-white transition-colors">
-              <Bell className="w-5 h-5" />
-              <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-rose-500 rounded-full border-2 border-[#111823] text-[8px] font-bold flex items-center justify-center text-white">
-                5
-              </span>
+          {topKategori.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-gray-600">
+              <TrendingDown className="w-8 h-8 mb-2" />
+              <p className="text-sm">Belum ada data pengeluaran bulan ini</p>
             </div>
-            <div className="flex items-center gap-3 pl-4 border-l border-[#1e293b] cursor-pointer">
-              <div className="text-right">
-                <div className="text-sm font-medium text-white">Theodore</div>
-                <div className="text-[10px] text-gray-400 font-medium">
-                  EXTERNAL
-                </div>
-              </div>
-              <Image
-                src="https://api.dicebear.com/7.x/avataaars/svg?seed=Theodore"
-                alt="Profile"
-                width={36}
-                height={36}
-                className="w-9 h-9 rounded-full bg-indigo-500"
-              />
-              <ChevronDown className="w-4 h-4 text-gray-400" />
-            </div>
-          </div>
-        </header>
-
-        {/* Content Scrollable */}
-        <div className="flex-1 overflow-auto p-8">
-          {/* Top Card */}
-          <div className="w-72 bg-[#17212e] rounded-xl p-5 border border-[#1e293b] mb-6 relative group cursor-pointer hover:border-[#2d3b50] transition-colors">
-            <Package className="w-6 h-6 text-blue-400 mb-4" />
-            <h3 className="text-white font-medium text-sm">POS Barang</h3>
-            <p className="text-gray-400 text-xs mt-1">Stok & Inventory</p>
-            <ArrowUpRight className="w-4 h-4 text-gray-500 absolute top-4 right-4 group-hover:text-white transition-colors" />
-          </div>
-
-          {/* Grid Layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left Column */}
-            <div className="lg:col-span-5 flex flex-col gap-6">
-              {/* Form Card */}
-              <div className="bg-[#111823] rounded-xl border border-[#1e293b] flex flex-col overflow-hidden">
-                <div className="p-5 border-b border-[#1e293b] flex items-center gap-2">
-                  <Pencil className="w-4 h-4 text-blue-400" />
-                  <h2 className="text-sm font-medium text-white">
-                    Apa yang anda lakukan hari ini?
-                  </h2>
-                </div>
-                
-                <div className="p-5 space-y-4">
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Kegiatan. cth: Print gambar"
-                      className="flex-1 bg-[#0b1016] border border-[#1e293b] rounded-lg px-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
-                    />
-                    <button className="bg-[#1a2636] hover:bg-[#202f43] text-gray-300 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors">
-                      Simpan
-                    </button>
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Masalah / kendala (opsional)"
-                      className="flex-1 bg-[#0b1016] border border-[#1e293b] rounded-lg px-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
-                    />
-                    <button className="bg-[#1a2636] hover:bg-[#202f43] text-gray-300 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors">
-                      Simpan
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex-1 flex flex-col items-center justify-center p-10 text-center text-gray-500 opacity-60 min-h-[250px]">
-                  <FileText className="w-8 h-8 mb-3" />
-                  <p className="text-sm font-medium mb-1">
-                    Belum ada kegiatan hari ini
-                  </p>
-                  <p className="text-xs">
-                    Tambahkan kegiatan & masalah satu per satu
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column */}
-            <div className="lg:col-span-7">
-              <div className="bg-[#111823] rounded-xl border border-[#1e293b] flex flex-col h-full">
-                <div className="p-5 border-b border-[#1e293b] flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <ListTodo className="w-4 h-4 text-emerald-400" />
-                    <h2 className="text-sm font-medium text-white">
-                      Daily Report Terakhir
-                    </h2>
-                  </div>
-                  <button className="flex items-center gap-2 text-xs text-gray-400 hover:text-white transition-colors">
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    Log Activity
-                  </button>
-                </div>
-
-                <div className="p-0 overflow-y-auto max-h-[600px]">
-                  {/* Item 1 */}
-                  <div className="p-6 border-b border-[#1e293b]">
-                    <div className="flex items-center justify-between mb-5">
-                      <div className="flex items-center gap-2 text-sm text-gray-300">
-                        <div className="w-4 h-4 rounded bg-[#1a222f] flex items-center justify-center">
-                           <FileText className="w-2.5 h-2.5 text-gray-400" />
-                        </div>
-                        Senin, 21 September 2026
-                      </div>
-                      <button className="text-gray-500 hover:text-gray-300 transition-colors">
-                        <Eye className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {/* Kegiatan */}
-                      <div>
-                        <div className="flex items-center gap-2 mb-3">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                          <span className="text-[11px] font-semibold tracking-wider text-emerald-400">
-                            KEGIATAN
-                          </span>
-                        </div>
-                        <ul className="space-y-2.5 text-xs text-gray-300">
-                          <li className="flex gap-2">
-                            <span className="text-emerald-400 shrink-0 mt-0.5">•</span>
-                            <span>Mengubah upload menjadi staging ImportBatch dan ImportRow, tanpa langsung membuat jurnal.</span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="text-emerald-400 shrink-0 mt-0.5">•</span>
-                            <span>Menambahkan pencocokan rule berdasarkan kategori dokumen dan prioritas keyword terpanjang.</span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="text-emerald-400 shrink-0 mt-0.5">•</span>
-                            <span>Membuat endpoint /api/generate untuk mengubah antrean menjadi JournalEntry secara FIFO dan idempotent.</span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="text-emerald-400 shrink-0 mt-0.5">•</span>
-                            <span>Mengoptimalkan laporan agar agregasi database hanya berjalan satu kali per render, serta menambahkan selisih dan ringkasan transaksi.</span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="text-emerald-400 shrink-0 mt-0.5">•</span>
-                            <span>Membuat tiga kartu upload untuk PEMASUKAN, PENGELUARAN, dan ASET, dengan state upload terisolasi.</span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="text-emerald-400 shrink-0 mt-0.5">•</span>
-                            <span>Menambahkan tombol Generate Financial Report, status antrean, spinner, banner hasil, dan refresh dashboard tanpa reload penuh.</span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="text-emerald-400 shrink-0 mt-0.5">•</span>
-                            <span>Rincian laporan per akun</span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="text-emerald-400 shrink-0 mt-0.5">•</span>
-                            <span>Perbaikan bug review manual</span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="text-emerald-400 shrink-0 mt-0.5">•</span>
-                            <span>Fitur Reset Data(opsional)</span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="text-emerald-400 shrink-0 mt-0.5">•</span>
-                            <span>Fitur Saldo Awal / Modal(opsional)</span>
-                          </li>
-                          <li className="flex gap-2">
-                            <span className="text-emerald-400 shrink-0 mt-0.5">•</span>
-                            <span>Validasi dan dokumentasi</span>
-                          </li>
-                        </ul>
-                      </div>
-
-                      {/* Masalah */}
-                      <div>
-                        <div className="flex items-center gap-2 mb-3">
-                          <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
-                          <span className="text-[11px] font-semibold tracking-wider text-rose-500">
-                            MASALAH
-                          </span>
-                        </div>
-                        <ul className="space-y-2.5 text-xs text-gray-300">
-                          <li className="flex gap-2">
-                            <span className="text-rose-500 shrink-0 mt-0.5">•</span>
-                            <span>agent limit</span>
-                          </li>
-                        </ul>
+          ) : (
+            <div className="p-4 space-y-3">
+              {topKategori.map((k, i) => {
+                const amount = Number(k._sum.nominal ?? 0);
+                const pct = totalPengeluaran > 0 ? (amount / totalPengeluaran) * 100 : 0;
+                return (
+                  <div key={k.kategori}>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs text-gray-300 truncate max-w-[55%]">
+                        {i + 1}. {k.kategori}
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[11px] text-gray-500">{k._count.id}x</span>
+                        <span className="text-xs font-medium text-rose-400">
+                          {formatRp(amount)}
+                        </span>
                       </div>
                     </div>
-                  </div>
-
-                  {/* Item 2 */}
-                  <div className="p-6">
-                    <div className="flex items-center justify-between mb-5">
-                      <div className="flex items-center gap-2 text-sm text-gray-300">
-                        <div className="w-4 h-4 rounded bg-[#1a222f] flex items-center justify-center">
-                           <FileText className="w-2.5 h-2.5 text-gray-400" />
-                        </div>
-                        Jumat, 18 September 2026
-                      </div>
-                      <button className="text-gray-500 hover:text-gray-300 transition-colors">
-                        <Eye className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {/* Kegiatan */}
-                      <div>
-                        <div className="flex items-center gap-2 mb-3">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                          <span className="text-[11px] font-semibold tracking-wider text-emerald-400">
-                            KEGIATAN
-                          </span>
-                        </div>
-                        <ul className="space-y-2.5 text-xs text-gray-300">
-                          <li className="flex gap-2">
-                            <span className="text-emerald-400 shrink-0 mt-0.5">•</span>
-                            <span>connect database untuk project financial report</span>
-                          </li>
-                        </ul>
-                      </div>
-
-                      {/* Masalah */}
-                      <div>
-                        <div className="flex items-center gap-2 mb-3">
-                          <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
-                          <span className="text-[11px] font-semibold tracking-wider text-rose-500">
-                            MASALAH
-                          </span>
-                        </div>
-                        <ul className="space-y-2.5 text-xs text-gray-300">
-                          <li className="flex gap-2">
-                            <span className="text-rose-500 shrink-0 mt-0.5">•</span>
-                            <span>claude limit</span>
-                          </li>
-                        </ul>
-                      </div>
+                    <div className="h-1.5 bg-[#1e293b] rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-rose-500 rounded-full transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
                     </div>
                   </div>
-                </div>
-              </div>
+                );
+              })}
             </div>
-          </div>
+          )}
         </div>
-      </main>
-    </div>
+
+        {/* Riwayat Upload */}
+        <div className="lg:col-span-7 bg-[#111823] border border-[#1e293b] rounded-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#1e293b] flex items-center justify-between">
+            <p className="text-sm font-semibold text-white">Riwayat Upload Terakhir</p>
+            <Link
+              href="/pencatatan"
+              className="flex items-center gap-1.5 text-xs text-blue-400 hover:text-blue-300 transition-colors"
+            >
+              <FileUp className="w-3.5 h-3.5" />
+              Upload Baru
+            </Link>
+          </div>
+
+          {recentBatches.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-gray-600">
+              <FileUp className="w-10 h-10 mb-3" />
+              <p className="text-sm font-medium mb-1">Belum ada data yang diunggah</p>
+              <p className="text-xs text-center max-w-xs">
+                Upload file Pemasukan, Pengeluaran, atau Aset untuk mulai mencatat keuangan secara otomatis.
+              </p>
+              <Link
+                href="/pencatatan"
+                className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg transition-colors"
+              >
+                Upload Sekarang
+              </Link>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-[#1e293b]">
+                    <th className="text-left px-5 py-3 text-gray-500 font-medium">File</th>
+                    <th className="text-center px-3 py-3 font-medium">
+                      <span className="text-emerald-400">Pemasukan</span>
+                    </th>
+                    <th className="text-center px-3 py-3 font-medium">
+                      <span className="text-rose-400">Pengeluaran</span>
+                    </th>
+                    <th className="text-center px-3 py-3 font-medium">
+                      <span className="text-blue-400">Aset</span>
+                    </th>
+                    <th className="text-center px-3 py-3 text-gray-500 font-medium">Status</th>
+                    <th className="text-right px-5 py-3 text-gray-500 font-medium">Waktu</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentBatches.map((b) => (
+                    <tr
+                      key={b.id}
+                      className="border-b border-[#1e293b]/60 hover:bg-[#1a222f] transition-colors"
+                    >
+                      <td className="px-5 py-3 max-w-[160px]">
+                        <p className="text-gray-200 truncate">{b.filename}</p>
+                      </td>
+                      <td className="px-3 py-3 text-center">
+                        {b._count.pemasukan > 0 ? (
+                          <span className="text-emerald-400 font-medium">{b._count.pemasukan} baris</span>
+                        ) : (
+                          <span className="text-gray-700">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-center">
+                        {b._count.pengeluaran > 0 ? (
+                          <span className="text-rose-400 font-medium">{b._count.pengeluaran} baris</span>
+                        ) : (
+                          <span className="text-gray-700">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-center">
+                        {b._count.aset > 0 ? (
+                          <span className="text-blue-400 font-medium">{b._count.aset} baris</span>
+                        ) : (
+                          <span className="text-gray-700">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-center">
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+                            STATUS_COLOR[b.status] ?? "text-gray-400 bg-gray-400/10"
+                          }`}
+                        >
+                          {b.status}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3 text-right text-gray-500 whitespace-nowrap">
+                        {new Date(b.createdAt).toLocaleDateString("id-ID", {
+                          day: "2-digit",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── Financial Report ──────────────────────────── */}
+      <FinancialReport />
+
+      {/* ── Financial Chart ───────────────────────────── */}
+      <FinancialChart />
+
+      {/* ── PDF Generator ─────────────────────────────── */}
+      <PdfGenerator />
+    </AppShell>
   );
 }
