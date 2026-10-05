@@ -132,15 +132,46 @@ function num(v: unknown): number {
 
 // ─── Parsers ─────────────────────────────────────────────
 
-export function parsePemasukan(buffer: Buffer): PemasukanRow[] {
+/** Baris dianggap kosong bila semua selnya kosong/whitespace. */
+function isBlankRow(row: Record<string, unknown>): boolean {
+  return Object.values(row).every(
+    (v) => v === null || v === undefined || String(v).trim() === ""
+  );
+}
+
+/**
+ * Ambil baris data dari sheet pertama.
+ * Baris dilewati bila kosong total, atau bila semua kolom kunci (mis. Tanggal/Nama/Nominal)
+ * kosong — misalnya baris sisa di bawah tabel yang kolom "Mata Uang"-nya terisi otomatis.
+ * Nomor baris = nomor baris di Excel.
+ */
+function readRows(
+  buffer: Buffer,
+  keyColumns: string[]
+): { row: Record<string, unknown>; excelRow: number }[] {
   const wb = XLSX.read(buffer, { type: "buffer", cellDates: false });
   const sheet = wb.Sheets[wb.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
     defval: "",
   });
+  const empty = (v: unknown) => v === null || v === undefined || String(v).trim() === "";
+  return rows
+    .map((row, i) => ({ row, excelRow: i + 2 })) // +2: header di baris 1
+    .filter(({ row }) => !isBlankRow(row) && !keyColumns.every((k) => empty(row[k])));
+}
 
-  return rows.map((row) => ({
-    tanggal: parseExcelDate(row["Tanggal"]),
+function validDate(d: Date, raw: unknown, excelRow: number, col: string): Date {
+  if (isNaN(d.getTime())) {
+    throw new Error(
+      `Baris ${excelRow}: kolom "${col}" tidak valid (${JSON.stringify(raw)}). Gunakan format DD/MM/YYYY.`
+    );
+  }
+  return d;
+}
+
+export function parsePemasukan(buffer: Buffer): PemasukanRow[] {
+  return readRows(buffer, ["Tanggal", "Keterangan", "Total"]).map(({ row, excelRow }) => ({
+    tanggal: validDate(parseExcelDate(row["Tanggal"]), row["Tanggal"], excelRow, "Tanggal"),
     keterangan: String(row["Keterangan"] ?? "").trim(),
     liniBisnis: String(row["Lini Bisnis"] ?? "").trim(),
     akunTujuan: String(row["Akun Tujuan"] ?? "").trim(),
@@ -156,14 +187,8 @@ export function parsePemasukan(buffer: Buffer): PemasukanRow[] {
 }
 
 export function parsePengeluaran(buffer: Buffer): PengeluaranRow[] {
-  const wb = XLSX.read(buffer, { type: "buffer", cellDates: false });
-  const sheet = wb.Sheets[wb.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-    defval: "",
-  });
-
-  return rows.map((row) => ({
-    tanggal: parseExcelDate(row["Tanggal"]),
+  return readRows(buffer, ["Tanggal", "Nama", "Nominal"]).map(({ row, excelRow }) => ({
+    tanggal: validDate(parseExcelDate(row["Tanggal"]), row["Tanggal"], excelRow, "Tanggal"),
     nama: String(row["Nama"] ?? "").trim(),
     kategori: String(row["Kategori"] ?? "").trim(),
     sumberAkun: String(row["Sumber Akun"] ?? "").trim(),
@@ -175,22 +200,22 @@ export function parsePengeluaran(buffer: Buffer): PengeluaranRow[] {
 }
 
 export function parseAset(buffer: Buffer): AsetRow[] {
-  const wb = XLSX.read(buffer, { type: "buffer", cellDates: false });
-  const sheet = wb.Sheets[wb.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-    defval: "",
-  });
-
-  return rows.map((row) => ({
+  return readRows(buffer, ["Nama Aset", "Harga Beli"]).map(({ row, excelRow }) => ({
     namaAset: String(row["Nama Aset"] ?? "").trim(),
     kode: str(row["Kode"]),
     spesifikasi: str(row["Spesifikasi"]),
     lokasi: str(row["Lokasi"]),
     hargaBeli: num(row["Harga Beli"]),
     keterangan: str(row["Keterangan"]),
-    tahunPembelian: parseExcelDateSerial(row["Tahun Pembelian"]),
+    tahunPembelian: validDate(
+      parseExcelDateSerial(row["Tahun Pembelian"]),
+      row["Tahun Pembelian"],
+      excelRow,
+      "Tahun Pembelian"
+    ),
     umurEkonomisThn: num(row["Umur Ekonomis (Tahun)"]),
     nilaiResidu: num(row["Nilai Residu"]),
     imageUrl: str(row["Image URL"]),
   }));
 }
+
