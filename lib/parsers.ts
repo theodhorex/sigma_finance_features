@@ -155,9 +155,18 @@ function readRows(
     defval: "",
   });
   const empty = (v: unknown) => v === null || v === undefined || String(v).trim() === "";
+  // Baris rekap di bawah tabel, mis. "TOTAL", "Sub Total", "Grand Total", "Jumlah"
+  const SUMMARY = /^\s*(grand\s*)?(sub\s*)?(total|jumlah)\s*:?\s*$/i;
+  const isSummaryRow = (row: Record<string, unknown>) =>
+    keyColumns.some((k) => typeof row[k] === "string" && SUMMARY.test(row[k] as string));
   return rows
     .map((row, i) => ({ row, excelRow: i + 2 })) // +2: header di baris 1
-    .filter(({ row }) => !isBlankRow(row) && !keyColumns.every((k) => empty(row[k])));
+    .filter(
+      ({ row }) =>
+        !isBlankRow(row) &&
+        !keyColumns.every((k) => empty(row[k])) &&
+        !isSummaryRow(row)
+    );
 }
 
 function validDate(d: Date, raw: unknown, excelRow: number, col: string): Date {
