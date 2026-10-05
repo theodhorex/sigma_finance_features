@@ -33,6 +33,7 @@ interface Row {
   id: string; tanggal: string; keterangan: string; liniBisnis: string;
   akunTujuan: string; mataUang: string; total: number; diterima: number;
   sisa: number; status: string; jumlahPembayaran: number; catatan: string | null;
+  totalIdr?: number; diterimaIdr?: number; sisaIdr?: number;
 }
 interface Meta {
   total: number; page: number; totalPages: number;
@@ -291,9 +292,36 @@ export default function DetailPemasukanPage() {
                         {r.akunTujuan || "—"}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-gray-300 whitespace-nowrap">{formatRp(Number(r.total))}</td>
-                    <td className="px-4 py-3 text-emerald-400 font-medium whitespace-nowrap">{formatRp(Number(r.diterima))}</td>
-                    <td className="px-4 py-3 text-rose-400 whitespace-nowrap">{formatRp(Number(r.sisa))}</td>
+                    <td className="px-4 py-3 text-gray-300 whitespace-nowrap">
+                      {r.mataUang !== "IDR" ? (
+                        <div className="flex flex-col">
+                          <span className="text-[10px] text-gray-500">{r.mataUang} {new Intl.NumberFormat('en-US').format(Number(r.total))}</span>
+                          <span>{formatRp(r.totalIdr || Number(r.total))}</span>
+                        </div>
+                      ) : (
+                        formatRp(Number(r.total))
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-emerald-400 font-medium whitespace-nowrap">
+                      {r.mataUang !== "IDR" ? (
+                        <div className="flex flex-col">
+                          <span className="text-[10px] text-emerald-500/50">{r.mataUang} {new Intl.NumberFormat('en-US').format(Number(r.diterima))}</span>
+                          <span>{formatRp(r.diterimaIdr || Number(r.diterima))}</span>
+                        </div>
+                      ) : (
+                        formatRp(Number(r.diterima))
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-rose-400 whitespace-nowrap">
+                      {r.mataUang !== "IDR" ? (
+                        <div className="flex flex-col">
+                          <span className="text-[10px] text-rose-500/50">{r.mataUang} {new Intl.NumberFormat('en-US').format(Number(r.sisa))}</span>
+                          <span>{formatRp(r.sisaIdr || Number(r.sisa))}</span>
+                        </div>
+                      ) : (
+                        formatRp(Number(r.sisa))
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${STATUS_COLOR[r.status] ?? "text-gray-400 bg-gray-400/10"}`}>
                         {r.status}

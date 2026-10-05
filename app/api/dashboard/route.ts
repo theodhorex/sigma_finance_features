@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getExchangeRate } from "@/lib/exchangeRate";
 
 function monthRange(year: number, month: number) {
   const start = new Date(year, month, 1);
@@ -27,79 +28,75 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const now = new Date();
   const year = parseInt(searchParams.get("year") ?? String(now.getFullYear()));
-  const month = parseInt(searchParams.get("month") ?? String(now.getMonth())); // 0-indexed
+  const month = parseInt(searchParams.get("month") ?? String(now.getMonth()));
 
   const range = monthRange(year, month);
+  const usdRate = await getExchangeRate("USD", "IDR");
 
-  // ── Aggregate pemasukan bulan ini ──────────────────────
-  const [pemasukanAgg, pengeluaranAgg, allAset] = await Promise.all([
-    prisma.pemasukan.aggregate({
+  const [pemasukanAgg, pengeluaranAgg, pemasukanCount, pengeluaranCount, allAset, pengeluaranPerKategori] = await Promise.all([
+    prisma.pemasukan.groupBy({
+      by: ["mataUang"],
       _sum: { diterima: true, total: true, sisa: true },
-      _count: { id: true },
       where: { tanggal: range },
     }),
-    prisma.pengeluaran.aggregate({
+    prisma.pengeluaran.groupBy({
+      by: ["mataUang"],
+      _sum: { nominal: true },
+      where: { tanggal: range },
+    }),
+    prisma.pemasukan.count({ where: { tanggal: range } }),
+    prisma.pengeluaran.count({ where: { tanggal: range } }),
+    prisma.aset.findMany({
+      select: { hargaBeli: true, nilaiResidu: true, umurEkonomisThn: true, tahunPembelian: true },
+    }),
+    prisma.pengeluaran.groupBy({
+      by: ["kategori"],
       _sum: { nominal: true },
       _count: { id: true },
       where: { tanggal: range },
-    }),
-    prisma.aset.findMany({
-      select: {
-        hargaBeli: true,
-        nilaiResidu: true,
-        umurEkonomisThn: true,
-        tahunPembelian: true,
-      },
+      orderBy: { _sum: { nominal: "desc" } },
+      take: 5,
     }),
   ]);
 
-  // ── Top 5 kategori pengeluaran bulan ini ───────────────
-  const pengeluaranPerKategori = await prisma.pengeluaran.groupBy({
-    by: ["kategori"],
-    _sum: { nominal: true },
-    _count: { id: true },
-    where: { tanggal: range },
-    orderBy: { _sum: { nominal: "desc" } },
-    take: 5,
-  });
-
   // ── Hitung nilai buku semua aset ───────────────────────
   const totalNilaiBuku = allAset.reduce((acc, a) => {
-    return (
-      acc +
-      calcNilaiBuku(
-        Number(a.hargaBeli),
-        Number(a.nilaiResidu),
-        a.umurEkonomisThn,
-        new Date(a.tahunPembelian)
-      )
-    );
+    return acc + calcNilaiBuku(Number(a.hargaBeli), Number(a.nilaiResidu), a.umurEkonomisThn, new Date(a.tahunPembelian));
   }, 0);
 
-  const totalPemasukan = Number(pemasukanAgg._sum.diterima ?? 0);
-  const totalPengeluaran = Number(pengeluaranAgg._sum.nominal ?? 0);
+  let totalInvoiced = 0, totalDiterima = 0, totalSisa = 0;
+  for (const p of pemasukanAgg) {
+    const rate = p.mataUang.toUpperCase() === "USD" ? usdRate : 1;
+    totalInvoiced += Number(p._sum.total || 0) * rate;
+    totalDiterima += Number(p._sum.diterima || 0) * rate;
+    totalSisa += Number(p._sum.sisa || 0) * rate;
+  }
+
+  let totalPengeluaran = 0;
+  for (const p of pengeluaranAgg) {
+    const rate = p.mataUang.toUpperCase() === "USD" ? usdRate : 1;
+    totalPengeluaran += Number(p._sum.nominal || 0) * rate;
+  }
 
   return NextResponse.json({
     period: { year, month },
     pemasukan: {
-      total: totalPemasukan,
-      totalInvoiced: Number(pemasukanAgg._sum.total ?? 0),
-      totalSisa: Number(pemasukanAgg._sum.sisa ?? 0),
-      count: pemasukanAgg._count.id,
+      total: totalDiterima,
+      totalInvoiced,
+      totalSisa,
+      count: pemasukanCount,
     },
     pengeluaran: {
       total: totalPengeluaran,
-      count: pengeluaranAgg._count.id,
+      count: pengeluaranCount,
       byKategori: pengeluaranPerKategori.map((k) => ({
         kategori: k.kategori,
         total: Number(k._sum.nominal ?? 0),
         count: k._count.id,
       })),
     },
-    net: totalPemasukan - totalPengeluaran,
-    aset: {
-      count: allAset.length,
-      totalNilaiBuku,
-    },
+    net: totalDiterima - totalPengeluaran,
+    aset: { count: allAset.length, totalNilaiBuku },
   });
 }
+

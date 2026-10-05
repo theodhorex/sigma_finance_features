@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getExchangeRate } from "@/lib/exchangeRate";
 import { prisma } from "@/lib/prisma";
 
 function calcNilaiBuku(
@@ -36,36 +37,60 @@ export async function GET(req: NextRequest) {
   };
   const keyword = ENTITAS_MAP[entitas] ?? null;
 
+  const usdRate = await getExchangeRate("USD", "IDR");
+
   // ── Pendapatan (Pemasukan) ────────────────────────────
   const pemasukanWhere: Record<string, unknown> = { tanggal: range };
   if (keyword) pemasukanWhere.liniBisnis = { contains: keyword };
 
-  const pendapatanRows = await prisma.pemasukan.groupBy({
-    by: ["liniBisnis"],
+  const pendapatanRaw = await prisma.pemasukan.groupBy({
+    by: ["liniBisnis", "mataUang"],
     _sum: { diterima: true },
     _count: { id: true },
     where: pemasukanWhere,
-    orderBy: { _sum: { diterima: "desc" } },
   });
+
+  const pendapatanMap = new Map();
+  for (const r of pendapatanRaw) {
+    const rate = r.mataUang.toUpperCase() === "USD" ? usdRate : 1;
+    const val = Number(r._sum.diterima || 0) * rate;
+    const key = r.liniBisnis || "Lain-lain";
+    if (!pendapatanMap.has(key)) {
+      pendapatanMap.set(key, { label: key, count: 0, total: 0 });
+    }
+    const current = pendapatanMap.get(key);
+    current.count += r._count.id;
+    current.total += val;
+  }
+  const pendapatanRows = Array.from(pendapatanMap.values()).sort((a, b) => b.total - a.total);
 
   // ── Beban (Pengeluaran) ──────────────────────────────
   const pengeluaranWhere: Record<string, unknown> = { tanggal: range };
   if (keyword) pengeluaranWhere.kategori = { contains: keyword };
 
-  const bebanRows = await prisma.pengeluaran.groupBy({
-    by: ["kategori"],
+  const bebanRaw = await prisma.pengeluaran.groupBy({
+    by: ["kategori", "mataUang"],
     _sum: { nominal: true },
     _count: { id: true },
     where: pengeluaranWhere,
-    orderBy: { _sum: { nominal: "desc" } },
   });
 
-  const totalPendapatan = pendapatanRows.reduce(
-    (s, r) => s + Number(r._sum.diterima ?? 0), 0
-  );
-  const totalBeban = bebanRows.reduce(
-    (s, r) => s + Number(r._sum.nominal ?? 0), 0
-  );
+  const bebanMap = new Map();
+  for (const r of bebanRaw) {
+    const rate = r.mataUang.toUpperCase() === "USD" ? usdRate : 1;
+    const val = Number(r._sum.nominal || 0) * rate;
+    const key = r.kategori || "Lain-lain";
+    if (!bebanMap.has(key)) {
+      bebanMap.set(key, { label: key, count: 0, total: 0 });
+    }
+    const current = bebanMap.get(key);
+    current.count += r._count.id;
+    current.total += val;
+  }
+  const bebanRows = Array.from(bebanMap.values()).sort((a, b) => b.total - a.total);
+
+  const totalPendapatan = pendapatanRows.reduce((s, r) => s + r.total, 0);
+  const totalBeban = bebanRows.reduce((s, r) => s + r.total, 0);
   const labaBersih = totalPendapatan - totalBeban;
 
   // ── Aset (semua — tidak ada filter entitas) ───────────
