@@ -1,0 +1,196 @@
+import * as XLSX from "xlsx";
+import { Decimal } from "@prisma/client/runtime/library";
+
+// ─── Types ────────────────────────────────────────────────
+
+export interface PemasukanRow {
+  tanggal: Date;
+  keterangan: string;
+  liniBisnis: string;
+  akunTujuan: string;
+  mataUang: string;
+  project: string | null;
+  total: number;
+  diterima: number;
+  sisa: number;
+  status: "LUNAS" | "BELUM_LUNAS" | "SEBAGIAN";
+  jumlahPembayaran: number;
+  catatan: string | null;
+}
+
+export interface PengeluaranRow {
+  tanggal: Date;
+  nama: string;
+  kategori: string;
+  sumberAkun: string;
+  mataUang: string;
+  project: string | null;
+  nominal: number;
+  catatan: string | null;
+}
+
+export interface AsetRow {
+  namaAset: string;
+  kode: string | null;
+  spesifikasi: string | null;
+  lokasi: string | null;
+  hargaBeli: number;
+  keterangan: string | null;
+  tahunPembelian: Date;
+  umurEkonomisThn: number;
+  nilaiResidu: number;
+  imageUrl: string | null;
+}
+
+// ─── Helpers ─────────────────────────────────────────────
+
+function parseExcelDate(value: unknown): Date {
+  if (value instanceof Date) return value;
+  if (typeof value === "number") {
+    // Excel serial date number → konvert ke Date nyata
+    const info = XLSX.SSF.parse_date_code(value);
+    if (info) return new Date(info.y, info.m - 1, info.d);
+    return new Date(0);
+  }
+  if (typeof value === "string") {
+    // Coba format DD/MM/YYYY
+    const parts = value.split("/");
+    if (parts.length === 3) {
+      const [a, b, c] = parts;
+      // Deteksi apakah format D/M/YYYY atau M/D/YYYY berdasarkan nilai
+      // Jika bagian tengah > 12 → pasti hari (format D/M/YYYY tapi dibalik)
+      const day = parseInt(a), month = parseInt(b), year = parseInt(c);
+      if (month >= 1 && month <= 12) {
+        return new Date(`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+      }
+      return new Date(`${c}-${a}-${b}`);
+    }
+    return new Date(value);
+  }
+  return new Date();
+}
+
+function parseExcelDateSerial(value: unknown): Date {
+  if (typeof value === "number") {
+    const info = XLSX.SSF.parse_date_code(value);
+    if (info) return new Date(info.y, info.m - 1, info.d);
+  }
+  return parseExcelDate(value);
+}
+
+function mapStatus(raw: string): "LUNAS" | "BELUM_LUNAS" | "SEBAGIAN" {
+  const s = raw?.toString().trim().toLowerCase();
+  if (s === "lunas") return "LUNAS";
+  if (s === "sebagian") return "SEBAGIAN";
+  return "BELUM_LUNAS";
+}
+
+function str(v: unknown): string | null {
+  if (v === null || v === undefined || v === "") return null;
+  return String(v).trim();
+}
+
+function num(v: unknown): number {
+  if (typeof v === "number") return v;
+  if (typeof v === "string") {
+    // Strip currency symbols dan spasi (Rp, $, €, £, ¥, ₹, dll)
+    let s = v.replace(/[Rp$€£¥₹\s]/g, "").trim();
+    if (!s) return 0;
+
+    const dots   = (s.match(/\./g)  || []).length;
+    const commas = (s.match(/,/g)   || []).length;
+
+    if (dots > 1) {
+      // Format IDR: "1.000.000" → strip semua titik
+      s = s.replace(/\./g, "");
+    } else if (dots === 1 && commas > 0) {
+      const lastComma = s.lastIndexOf(",");
+      const lastDot   = s.lastIndexOf(".");
+      if (lastDot > lastComma) {
+        // Format US: "1,234.56" → strip koma
+        s = s.replace(/,/g, "");
+      } else {
+        // Format EU: "1.234,56" → strip titik, ganti koma jadi titik
+        s = s.replace(/\./g, "").replace(",", ".");
+      }
+    } else if (commas === 1 && dots === 0) {
+      const afterComma = s.split(",")[1] ?? "";
+      // Kalau setelah koma <= 2 digit → desimal ("1234,56")
+      // Kalau > 2 digit → separator ribuan ("1,234" atau "1,000")
+      s = afterComma.length <= 2
+        ? s.replace(",", ".")
+        : s.replace(/,/g, "");
+    } else {
+      // Hanya strip koma jika ada tanpa titik
+      s = s.replace(/,/g, "");
+    }
+
+    return parseFloat(s) || 0;
+  }
+  return 0;
+}
+
+// ─── Parsers ─────────────────────────────────────────────
+
+export function parsePemasukan(buffer: Buffer): PemasukanRow[] {
+  const wb = XLSX.read(buffer, { type: "buffer", cellDates: false });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+    defval: "",
+  });
+
+  return rows.map((row) => ({
+    tanggal: parseExcelDate(row["Tanggal"]),
+    keterangan: String(row["Keterangan"] ?? "").trim(),
+    liniBisnis: String(row["Lini Bisnis"] ?? "").trim(),
+    akunTujuan: String(row["Akun Tujuan"] ?? "").trim(),
+    mataUang: String(row["Mata Uang"] || "IDR").trim(),
+    project: str(row["Project"]),
+    total: num(row["Total"]),
+    diterima: num(row["Diterima"]),
+    sisa: num(row["Sisa"]),
+    status: mapStatus(String(row["Status"] ?? "")),
+    jumlahPembayaran: num(row["Jumlah Pembayaran"]) || 1,
+    catatan: str(row["Catatan"]),
+  }));
+}
+
+export function parsePengeluaran(buffer: Buffer): PengeluaranRow[] {
+  const wb = XLSX.read(buffer, { type: "buffer", cellDates: false });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+    defval: "",
+  });
+
+  return rows.map((row) => ({
+    tanggal: parseExcelDate(row["Tanggal"]),
+    nama: String(row["Nama"] ?? "").trim(),
+    kategori: String(row["Kategori"] ?? "").trim(),
+    sumberAkun: String(row["Sumber Akun"] ?? "").trim(),
+    mataUang: String(row["Mata Uang"] || "IDR").trim(),
+    project: str(row["Project"]),
+    nominal: num(row["Nominal"]),
+    catatan: str(row["Catatan"]),
+  }));
+}
+
+export function parseAset(buffer: Buffer): AsetRow[] {
+  const wb = XLSX.read(buffer, { type: "buffer", cellDates: false });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+    defval: "",
+  });
+
+  return rows.map((row) => ({
+    namaAset: String(row["Nama Aset"] ?? "").trim(),
+    kode: str(row["Kode"]),
+    spesifikasi: str(row["Spesifikasi"]),
+    lokasi: str(row["Lokasi"]),
+    hargaBeli: num(row["Harga Beli"]),
+    keterangan: str(row["Keterangan"]),
+    tahunPembelian: parseExcelDateSerial(row["Tahun Pembelian"]),
+    umurEkonomisThn: num(row["Umur Ekonomis (Tahun)"]),
+    nilaiResidu: num(row["Nilai Residu"]),
+    imageUrl: str(row["Image URL"]),
+  }));
+}
