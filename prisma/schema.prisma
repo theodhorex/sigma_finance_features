@@ -1,0 +1,133 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ─── Enum ───────────────────────────────────────────────
+
+enum UploadType {
+  PEMASUKAN
+  PENGELUARAN
+  ASET
+}
+
+enum UploadStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+enum PemasukanStatus {
+  LUNAS
+  BELUM_LUNAS
+  SEBAGIAN
+}
+
+// ─── Upload Batch ────────────────────────────────────────
+// Setiap kali user upload 1 file, akan dibuat 1 UploadBatch
+
+model UploadBatch {
+  id        String       @id @default(uuid())
+  filename  String
+  type      UploadType
+  status    UploadStatus @default(PENDING)
+  totalRows Int          @default(0)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  pemasukan   Pemasukan[]
+  pengeluaran Pengeluaran[]
+  aset        Aset[]
+}
+
+// ─── Pemasukan ───────────────────────────────────────────
+
+model Pemasukan {
+  id               String          @id @default(uuid())
+  tanggal          DateTime
+  keterangan       String          @db.Text
+  liniBisnis       String
+  akunTujuan       String
+  mataUang         String          @default("IDR")
+  project          String?
+  total            Decimal         @db.Decimal(18, 2)
+  diterima         Decimal         @db.Decimal(18, 2)
+  sisa             Decimal         @db.Decimal(18, 2)
+  status           PemasukanStatus @default(LUNAS)
+  jumlahPembayaran Int             @default(1)
+  catatan          String?         @db.Text
+
+  uploadBatchId String
+  uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([tanggal])
+  @@index([uploadBatchId])
+}
+
+// ─── Pengeluaran ─────────────────────────────────────────
+
+model Pengeluaran {
+  id          String   @id @default(uuid())
+  tanggal     DateTime
+  nama        String
+  kategori    String
+  sumberAkun  String
+  mataUang    String   @default("IDR")
+  project     String?
+  nominal     Decimal  @db.Decimal(18, 2)
+  catatan     String?  @db.Text
+
+  uploadBatchId String
+  uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([tanggal])
+  @@index([kategori])
+  @@index([uploadBatchId])
+}
+
+// ─── Aset ─────────────────────────────────────────────────
+
+model Aset {
+  id              String   @id @default(uuid())
+  namaAset        String
+  kode            String?
+  spesifikasi     String?  @db.Text
+  lokasi          String?
+  hargaBeli       Decimal  @db.Decimal(18, 2)
+  keterangan      String?  @db.Text
+  tahunPembelian  DateTime
+  umurEkonomisThn Int
+  nilaiResidu     Decimal  @db.Decimal(18, 2)
+  imageUrl        String?
+
+  uploadBatchId String
+  uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([uploadBatchId])
+}
+
+// ─── Categorization Rules ─────────────────────────────────
+// Rules untuk auto-kategorisasi row yang tidak memiliki kategori
+
+model CategorizationRule {
+  id          String     @id @default(uuid())
+  keyword     String     // kata kunci yang dicari di deskripsi/nama transaksi
+  type        UploadType // PEMASUKAN, PENGELUARAN, atau ASET
+  targetValue String     // nilai kategori/liniBisnis yang akan diset
+  priority    Int        @default(0) // semakin tinggi = semakin diprioritaskan
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+
+  @@index([type, isActive])
+  @@index([keyword])
+}
