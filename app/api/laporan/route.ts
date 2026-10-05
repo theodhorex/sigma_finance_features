@@ -128,15 +128,15 @@ export async function GET(req: NextRequest) {
     entitas,
     labaRugi: {
       pendapatan: pendapatanRows.map((r) => ({
-        label: r.liniBisnis,
-        count: r._count.id,
-        total: Number(r._sum.diterima ?? 0),
+        label: r.label,
+        count: r.count,
+        total: r.total,
       })),
       totalPendapatan,
       beban: bebanRows.map((r) => ({
-        label: r.kategori,
-        count: r._count.id,
-        total: Number(r._sum.nominal ?? 0),
+        label: r.label,
+        count: r.count,
+        total: r.total,
       })),
       totalBeban,
       labaBersih,
