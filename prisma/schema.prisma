@@ -103,9 +103,9 @@ model Aset {
   lokasi          String?
   hargaBeli       Decimal  @db.Decimal(18, 2)
   keterangan      String?  @db.Text
-  tahunPembelian  DateTime
-  umurEkonomisThn Int
-  nilaiResidu     Decimal  @db.Decimal(18, 2)
+  tahunPembelian  DateTime?
+  umurEkonomisThn Int?
+  nilaiResidu     Decimal?  @db.Decimal(18, 2)
   imageUrl        String?
 
   uploadBatchId String
@@ -114,6 +114,7 @@ model Aset {
   createdAt DateTime @default(now())
 
   @@index([uploadBatchId])
+  @@index([tahunPembelian])
 }
 
 // ─── Categorization Rules ─────────────────────────────────
