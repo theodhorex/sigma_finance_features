@@ -111,10 +111,27 @@ model Aset {
   uploadBatchId String
   uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
 
+  history AsetHistory[]
+
   createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 
   @@index([uploadBatchId])
   @@index([tahunPembelian])
+}
+
+// ─── Riwayat Perubahan Aset ───────────────────────────────
+
+model AsetHistory {
+  id        String   @id @default(uuid())
+  asetId    String
+  aset      Aset     @relation(fields: [asetId], references: [id], onDelete: Cascade)
+  action    String   @default("UPDATE")
+  changes   String   @db.Text
+  catatan   String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([asetId])
 }
 
 // ─── Categorization Rules ─────────────────────────────────
