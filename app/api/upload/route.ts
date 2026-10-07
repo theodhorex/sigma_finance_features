@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { parsePemasukan, parsePengeluaran, parseAset } from "@/lib/parsers";
+import {
+  parsePemasukan,
+  parsePengeluaran,
+  parseAset,
+  parsePindahAkun,
+} from "@/lib/parsers";
 import { applyRules, fetchActiveRules } from "@/lib/categorize";
 
 export async function POST(req: NextRequest) {
@@ -14,9 +19,9 @@ export async function POST(req: NextRequest) {
     if (!file) {
       return NextResponse.json({ error: "File wajib diunggah." }, { status: 400 });
     }
-    if (!["PEMASUKAN", "PENGELUARAN", "ASET"].includes(type ?? "")) {
+    if (!["PEMASUKAN", "PENGELUARAN", "ASET", "PINDAH_AKUN"].includes(type ?? "")) {
       return NextResponse.json(
-        { error: "Tipe tidak valid. Pilih: PEMASUKAN, PENGELUARAN, atau ASET." },
+        { error: "Tipe tidak valid. Pilih: PEMASUKAN, PENGELUARAN, ASET, atau PINDAH_AKUN." },
         { status: 400 }
       );
     }
@@ -26,7 +31,11 @@ export async function POST(req: NextRequest) {
 
     // Buat batch — status PENDING dulu
     const batch = await prisma.uploadBatch.create({
-      data: { filename: file.name, type: type as "PEMASUKAN" | "PENGELUARAN" | "ASET", status: "PENDING" },
+      data: {
+        filename: file.name,
+        type: type as "PEMASUKAN" | "PENGELUARAN" | "ASET" | "PINDAH_AKUN",
+        status: "PENDING",
+      },
     });
     batchId = batch.id;
 
@@ -74,6 +83,14 @@ export async function POST(req: NextRequest) {
       const rows = parseAset(buffer);
       totalRows = rows.length;
       await prisma.aset.createMany({
+        data: rows.map((r) => ({ ...r, uploadBatchId: batch.id })),
+      });
+
+    // ── PINDAH AKUN (TRANSFER KAS/BANK) ──────────────────
+    } else if (type === "PINDAH_AKUN") {
+      const rows = parsePindahAkun(buffer);
+      totalRows = rows.length;
+      await prisma.pindahAkun.createMany({
         data: rows.map((r) => ({ ...r, uploadBatchId: batch.id })),
       });
     }
