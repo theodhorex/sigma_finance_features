@@ -36,9 +36,9 @@ export interface AsetRow {
   lokasi: string | null;
   hargaBeli: number;
   keterangan: string | null;
-  tahunPembelian: Date;
-  umurEkonomisThn: number;
-  nilaiResidu: number;
+  tahunPembelian: Date | null;
+  umurEkonomisThn: number | null;
+  nilaiResidu: number | null;
   imageUrl: string | null;
 }
 
@@ -209,22 +209,38 @@ export function parsePengeluaran(buffer: Buffer): PengeluaranRow[] {
 }
 
 export function parseAset(buffer: Buffer): AsetRow[] {
-  return readRows(buffer, ["Nama Aset", "Harga Beli"]).map(({ row, excelRow }) => ({
-    namaAset: String(row["Nama Aset"] ?? "").trim(),
-    kode: str(row["Kode"]),
-    spesifikasi: str(row["Spesifikasi"]),
-    lokasi: str(row["Lokasi"]),
-    hargaBeli: num(row["Harga Beli"]),
-    keterangan: str(row["Keterangan"]),
-    tahunPembelian: validDate(
-      parseExcelDateSerial(row["Tahun Pembelian"]),
-      row["Tahun Pembelian"],
-      excelRow,
-      "Tahun Pembelian"
-    ),
-    umurEkonomisThn: num(row["Umur Ekonomis (Tahun)"]),
-    nilaiResidu: num(row["Nilai Residu"]),
-    imageUrl: str(row["Image URL"]),
-  }));
+  return readRows(buffer, ["Nama Aset", "Harga Beli"]).map(({ row, excelRow }) => {
+    const rawTgl = row["Tahun Pembelian"];
+    const hasTgl = rawTgl !== null && rawTgl !== undefined && String(rawTgl).trim() !== "";
+    const tahunPembelian = hasTgl
+      ? validDate(
+          parseExcelDateSerial(rawTgl),
+          rawTgl,
+          excelRow,
+          "Tahun Pembelian"
+        )
+      : null;
+
+    const rawUmur = row["Umur Ekonomis (Tahun)"];
+    const hasUmur = rawUmur !== null && rawUmur !== undefined && String(rawUmur).trim() !== "";
+    const umurEkonomisThn = hasUmur ? num(rawUmur) : null;
+
+    const rawResidu = row["Nilai Residu"];
+    const hasResidu = rawResidu !== null && rawResidu !== undefined && String(rawResidu).trim() !== "";
+    const nilaiResidu = hasResidu ? num(rawResidu) : null;
+
+    return {
+      namaAset: String(row["Nama Aset"] ?? "").trim(),
+      kode: str(row["Kode"]),
+      spesifikasi: str(row["Spesifikasi"]),
+      lokasi: str(row["Lokasi"]),
+      hargaBeli: num(row["Harga Beli"]),
+      keterangan: str(row["Keterangan"]),
+      tahunPembelian,
+      umurEkonomisThn,
+      nilaiResidu,
+      imageUrl: str(row["Image URL"]),
+    };
+  });
 }
 
