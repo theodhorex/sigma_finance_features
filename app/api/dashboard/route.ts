@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getExchangeRate } from "@/lib/exchangeRate";
+import { calcNilaiBuku } from "@/lib/depresiasi";
 
 function monthRange(year: number, month: number) {
   const start = new Date(year, month, 1);
@@ -8,21 +9,6 @@ function monthRange(year: number, month: number) {
   return { gte: start, lte: end };
 }
 
-function calcNilaiBuku(
-  hargaBeli: number,
-  nilaiResidu: number,
-  umurThn: number,
-  tahunPembelian: Date
-): number {
-  const now = new Date();
-  const bulanBerjalan =
-    (now.getFullYear() - tahunPembelian.getFullYear()) * 12 +
-    (now.getMonth() - tahunPembelian.getMonth());
-  const umurBulan = umurThn * 12;
-  const depBulanan = (hargaBeli - nilaiResidu) / umurBulan;
-  const nilaiBuku = hargaBeli - depBulanan * Math.min(bulanBerjalan, umurBulan);
-  return Math.max(nilaiResidu, nilaiBuku);
-}
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -60,8 +46,15 @@ export async function GET(req: NextRequest) {
   ]);
 
   // ── Hitung nilai buku semua aset ───────────────────────
+  const endOfMonth = new Date(year, month + 1, 0, 23, 59, 59, 999);
   const totalNilaiBuku = allAset.reduce((acc, a) => {
-    return acc + calcNilaiBuku(Number(a.hargaBeli), Number(a.nilaiResidu), a.umurEkonomisThn, new Date(a.tahunPembelian));
+    return acc + calcNilaiBuku(
+      Number(a.hargaBeli),
+      a.nilaiResidu ? Number(a.nilaiResidu) : null,
+      a.umurEkonomisThn,
+      a.tahunPembelian,
+      endOfMonth
+    );
   }, 0);
 
   let totalInvoiced = 0, totalDiterima = 0, totalSisa = 0;

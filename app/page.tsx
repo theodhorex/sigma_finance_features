@@ -13,6 +13,7 @@ import Link from "next/link";
 import FinancialReport from "@/components/FinancialReport";
 import FinancialChart from "@/components/FinancialChart";
 import PdfGenerator from "@/components/PdfGenerator";
+import { calcNilaiBuku } from "@/lib/depresiasi";
 
 // ─── Helpers ─────────────────────────────────────────────
 
@@ -24,21 +25,6 @@ function formatRp(val: number) {
   }).format(val);
 }
 
-function calcNilaiBuku(
-  hargaBeli: number,
-  nilaiResidu: number,
-  umurThn: number,
-  tahunPembelian: Date
-): number {
-  const now = new Date();
-  const bulanBerjalan =
-    (now.getFullYear() - tahunPembelian.getFullYear()) * 12 +
-    (now.getMonth() - tahunPembelian.getMonth());
-  const umurBulan = umurThn * 12;
-  const depBulanan = (hargaBeli - nilaiResidu) / umurBulan;
-  const nilaiBuku = hargaBeli - depBulanan * Math.min(bulanBerjalan, umurBulan);
-  return Math.max(nilaiResidu, nilaiBuku);
-}
 
 function monthName(month: number) {
   return new Date(2000, month).toLocaleString("id-ID", { month: "long" });
@@ -108,9 +94,10 @@ export default async function DashboardPage() {
       acc +
       calcNilaiBuku(
         Number(a.hargaBeli),
-        Number(a.nilaiResidu),
+        a.nilaiResidu ? Number(a.nilaiResidu) : null,
         a.umurEkonomisThn,
-        new Date(a.tahunPembelian)
+        a.tahunPembelian,
+        endOfMonth
       ),
     0
   );

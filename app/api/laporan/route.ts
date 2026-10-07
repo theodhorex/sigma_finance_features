@@ -1,21 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getExchangeRate } from "@/lib/exchangeRate";
+import { calcNilaiBuku } from "@/lib/depresiasi";
 import { prisma } from "@/lib/prisma";
 
-function calcNilaiBuku(
-  hargaBeli: number,
-  nilaiResidu: number,
-  umurThn: number,
-  tahunPembelian: Date
-): number {
-  const now = new Date();
-  const bulanBerjalan =
-    (now.getFullYear() - tahunPembelian.getFullYear()) * 12 +
-    (now.getMonth() - tahunPembelian.getMonth());
-  const umurBulan = umurThn * 12;
-  const depBulanan = (hargaBeli - nilaiResidu) / umurBulan;
-  return Math.max(nilaiResidu, hargaBeli - depBulanan * Math.min(bulanBerjalan, umurBulan));
-}
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -107,6 +94,7 @@ export async function GET(req: NextRequest) {
     orderBy: { namaAset: "asc" },
   });
 
+  const targetDate = new Date(year, month + 1, 0, 23, 59, 59, 999);
   const asetDetail = allAset.map((a) => ({
     namaAset: a.namaAset,
     kode: a.kode,
@@ -114,9 +102,10 @@ export async function GET(req: NextRequest) {
     hargaBeli: Number(a.hargaBeli),
     nilaiBuku: calcNilaiBuku(
       Number(a.hargaBeli),
-      Number(a.nilaiResidu),
+      a.nilaiResidu ? Number(a.nilaiResidu) : null,
       a.umurEkonomisThn,
-      new Date(a.tahunPembelian)
+      a.tahunPembelian,
+      targetDate
     ),
   }));
 

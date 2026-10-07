@@ -1,12 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { calcNilaiBuku } from "@/lib/depresiasi";
 
-function calcNilaiBuku(hargaBeli: number, nilaiResidu: number, umurThn: number, tahunPembelian: Date) {
-  const now = new Date();
-  const bulan = (now.getFullYear() - tahunPembelian.getFullYear()) * 12 + (now.getMonth() - tahunPembelian.getMonth());
-  const umurBulan = umurThn * 12;
-  return Math.max(nilaiResidu, hargaBeli - ((hargaBeli - nilaiResidu) / umurBulan) * Math.min(bulan, umurBulan));
-}
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -28,16 +23,34 @@ export async function GET(req: NextRequest) {
   const totalPendapatan = pendapatanRows.reduce((s, r) => s + Number(r._sum.diterima ?? 0), 0);
   const totalBeban = bebanRows.reduce((s, r) => s + Number(r._sum.nominal ?? 0), 0);
   const labaBersih = totalPendapatan - totalBeban;
-  const totalAset = allAset.reduce((s, a) => s + calcNilaiBuku(Number(a.hargaBeli), Number(a.nilaiResidu), a.umurEkonomisThn, new Date(a.tahunPembelian)), 0);
+  const targetDate = new Date(year, month + 1, 0, 23, 59, 59, 999);
+  const totalAset = allAset.reduce(
+    (s, a) =>
+      s +
+      calcNilaiBuku(
+        Number(a.hargaBeli),
+        a.nilaiResidu ? Number(a.nilaiResidu) : null,
+        a.umurEkonomisThn,
+        a.tahunPembelian,
+        targetDate
+      ),
+    0
+  );
 
   const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 
   return NextResponse.json({
     period: { year, month, label: `${BULAN[month]} ${year}` },
     neraca: {
-      aset: allAset.map(a => ({
+      aset: allAset.map((a) => ({
         nama: `${a.namaAset}${a.kode ? ` (${a.kode})` : ""}`,
-        nilaiBuku: calcNilaiBuku(Number(a.hargaBeli), Number(a.nilaiResidu), a.umurEkonomisThn, new Date(a.tahunPembelian)),
+        nilaiBuku: calcNilaiBuku(
+          Number(a.hargaBeli),
+          a.nilaiResidu ? Number(a.nilaiResidu) : null,
+          a.umurEkonomisThn,
+          a.tahunPembelian,
+          targetDate
+        ),
       })),
       totalAset,
       liabilitas: [],
