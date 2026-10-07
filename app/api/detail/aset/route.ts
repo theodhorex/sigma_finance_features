@@ -165,7 +165,7 @@ export async function GET(req: NextRequest) {
       totalHargaBeli,
       totalAkumulasiDepresiasi,
       counts: {
-        total,
+        total: allBase.length,
         aktif: countAktif,
         habisManfaat: countHabisManfaat,
         belumLengkap: countBelumLengkap,
