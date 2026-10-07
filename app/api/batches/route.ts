@@ -7,7 +7,7 @@ export async function GET() {
     take: 20,
     include: {
       _count: {
-        select: { pemasukan: true, pengeluaran: true, aset: true },
+        select: { pemasukan: true, pengeluaran: true, aset: true, pindahAkun: true },
       },
     },
   });
