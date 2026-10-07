@@ -12,11 +12,12 @@ import {
   Loader2,
   FileSpreadsheet,
   X,
+  ArrowLeftRight,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────
 
-type UploadType = "PEMASUKAN" | "PENGELUARAN" | "ASET";
+type UploadType = "PEMASUKAN" | "PENGELUARAN" | "ASET" | "PINDAH_AKUN";
 type UploadState = "IDLE" | "UPLOADING" | "SUCCESS" | "ERROR";
 
 interface BatchRecord {
@@ -30,6 +31,7 @@ interface BatchRecord {
     pemasukan: number;
     pengeluaran: number;
     aset: number;
+    pindahAkun?: number;
   };
 }
 
@@ -70,12 +72,22 @@ const CARD_CONFIG = {
     bg: "bg-blue-500/10",
     activeBorder: "border-blue-400/40",
   },
+  PINDAH_AKUN: {
+    label: "Pindah Akun (Mutasi Kas)",
+    desc: "Kolom: Tanggal, Dari Akun, Ke Akun, Nominal, Catatan...",
+    icon: ArrowLeftRight,
+    color: "text-amber-400",
+    border: "border-amber-500",
+    bg: "bg-amber-500/10",
+    activeBorder: "border-amber-400/40",
+  },
 };
 
 const TYPE_COLOR: Record<string, string> = {
   PEMASUKAN: "text-emerald-400 bg-emerald-400/10",
   PENGELUARAN: "text-rose-400 bg-rose-400/10",
   ASET: "text-blue-400 bg-blue-400/10",
+  PINDAH_AKUN: "text-amber-400 bg-amber-400/10",
 };
 
 const STATUS_COLOR: Record<string, string> = {
@@ -233,6 +245,7 @@ export default function PencatatanPage() {
     PEMASUKAN: { ...INITIAL_STATE },
     PENGELUARAN: { ...INITIAL_STATE },
     ASET: { ...INITIAL_STATE },
+    PINDAH_AKUN: { ...INITIAL_STATE },
   });
 
   const [batches, setBatches] = useState<BatchRecord[]>([]);
@@ -318,8 +331,8 @@ export default function PencatatanPage() {
       description="Unggah dokumen keuangan untuk dikategorikan dan disimpan secara otomatis"
     >
       {/* ── Upload Cards ──────────────────────────────── */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
-        {(["PEMASUKAN", "PENGELUARAN", "ASET"] as UploadType[]).map((type) => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
+        {(["PEMASUKAN", "PENGELUARAN", "ASET", "PINDAH_AKUN"] as UploadType[]).map((type) => (
           <UploadCard
             key={type}
             type={type}
@@ -365,6 +378,9 @@ export default function PencatatanPage() {
                   <th className="text-center px-3 py-3 font-medium">
                     <span className="text-blue-400">Aset</span>
                   </th>
+                  <th className="text-center px-3 py-3 font-medium">
+                    <span className="text-amber-400">Pindah Akun</span>
+                  </th>
                   <th className="text-center px-3 py-3 text-gray-500 font-medium">Status</th>
                   <th className="text-right px-5 py-3 text-gray-500 font-medium">Diunggah</th>
                 </tr>
@@ -406,6 +422,17 @@ export default function PencatatanPage() {
                       {b.counts.aset > 0 ? (
                         <span className="text-blue-400 font-medium">
                           {b.counts.aset} baris
+                        </span>
+                      ) : (
+                        <span className="text-gray-700">—</span>
+                      )}
+                    </td>
+
+                    {/* Pindah Akun count */}
+                    <td className="px-3 py-3 text-center">
+                      {(b.counts.pindahAkun ?? 0) > 0 ? (
+                        <span className="text-amber-400 font-medium">
+                          {b.counts.pindahAkun} baris
                         </span>
                       ) : (
                         <span className="text-gray-700">—</span>
