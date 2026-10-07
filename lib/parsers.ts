@@ -42,6 +42,16 @@ export interface AsetRow {
   imageUrl: string | null;
 }
 
+export interface PindahAkunRow {
+  tanggal: Date;
+  dariAkun: string;
+  mataUangAsal: string;
+  keAkun: string;
+  mataUangTujuan: string;
+  nominal: number;
+  catatan: string | null;
+}
+
 // ─── Helpers ─────────────────────────────────────────────
 
 function parseExcelDate(value: unknown): Date {
@@ -243,4 +253,24 @@ export function parseAset(buffer: Buffer): AsetRow[] {
     };
   });
 }
+
+export function parsePindahAkun(buffer: Buffer): PindahAkunRow[] {
+  return readRows(buffer, ["Tanggal", "Dari Akun", "Ke Akun", "Nominal"]).map(
+    ({ row, excelRow }) => ({
+      tanggal: validDate(
+        parseExcelDate(row["Tanggal"]),
+        row["Tanggal"],
+        excelRow,
+        "Tanggal"
+      ),
+      dariAkun: String(row["Dari Akun"] ?? "").trim(),
+      mataUangAsal: String(row["Mata Uang Asal"] || "IDR").trim(),
+      keAkun: String(row["Ke Akun"] ?? "").trim(),
+      mataUangTujuan: String(row["Mata Uang Tujuan"] || "IDR").trim(),
+      nominal: num(row["Nominal"]),
+      catatan: str(row["Catatan"]),
+    })
+  );
+}
+
 
