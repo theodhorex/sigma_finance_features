@@ -12,14 +12,20 @@ export async function GET(req: NextRequest) {
   const q = searchParams.get("q") ?? "";
   const isSuggest = searchParams.get("suggest") === "1";
 
-  const where: Record<string, unknown> = {};
+  const baseWhere: Record<string, unknown> = {};
 
   if (year) {
-    where.tahunPembelian = {
+    baseWhere.tahunPembelian = {
       gte: new Date(year, 0, 1),
       lte: new Date(year, 11, 31, 23, 59, 59),
     };
   }
+
+  if (q) {
+    baseWhere.namaAset = { contains: q };
+  }
+
+  const where: Record<string, unknown> = { ...baseWhere };
 
   if (statusFilter === "BELUM_LENGKAP") {
     where.OR = [
@@ -33,14 +39,10 @@ export async function GET(req: NextRequest) {
     where.nilaiResidu = { not: null };
   }
 
-  if (q) {
-    where.namaAset = { contains: q };
-  }
-
   // Mode suggest untuk autocomplete
   if (isSuggest && q) {
     const suggestions = await prisma.aset.findMany({
-      where,
+      where: baseWhere,
       select: { namaAset: true },
       distinct: ["namaAset"],
       orderBy: { namaAset: "asc" },
@@ -49,7 +51,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ suggestions: suggestions.map((r) => r.namaAset) });
   }
 
-  const [allMatching, rows, total] = await Promise.all([
+  const [allBase, allMatching, rows, total] = await Promise.all([
+    prisma.aset.findMany({
+      where: baseWhere,
+      select: {
+        hargaBeli: true,
+        nilaiResidu: true,
+        umurEkonomisThn: true,
+        tahunPembelian: true,
+      },
+    }),
     prisma.aset.findMany({
       where,
       select: {
@@ -70,13 +81,28 @@ export async function GET(req: NextRequest) {
 
   const now = new Date();
 
-  // Hitung total agregat menyeluruh untuk seluruh data yang cocok dengan filter
-  let totalNilaiBuku = 0;
-  let totalHargaBeli = 0;
-  let totalAkumulasiDepresiasi = 0;
+  // Hitung total tab counts dari base (tidak terpengaruh statusFilter yang sedang aktif)
   let countBelumLengkap = 0;
   let countAktif = 0;
   let countHabisManfaat = 0;
+
+  for (const a of allBase) {
+    const dep = hitungDepresiasiAset(
+      Number(a.hargaBeli),
+      a.nilaiResidu ? Number(a.nilaiResidu) : null,
+      a.umurEkonomisThn,
+      a.tahunPembelian,
+      now
+    );
+    if (dep.status === "BELUM_LENGKAP") countBelumLengkap++;
+    else if (dep.status === "AKTIF") countAktif++;
+    else if (dep.status === "HABIS_MANFAAT") countHabisManfaat++;
+  }
+
+  // Hitung total agregat kartu ringkasan untuk data yang sedang difilter saat ini
+  let totalNilaiBuku = 0;
+  let totalHargaBeli = 0;
+  let totalAkumulasiDepresiasi = 0;
 
   for (const a of allMatching) {
     const dep = hitungDepresiasiAset(
@@ -89,9 +115,6 @@ export async function GET(req: NextRequest) {
     totalHargaBeli += Number(a.hargaBeli);
     totalNilaiBuku += dep.nilaiBuku;
     totalAkumulasiDepresiasi += dep.akumulasiDepresiasi;
-    if (dep.status === "BELUM_LENGKAP") countBelumLengkap++;
-    else if (dep.status === "AKTIF") countAktif++;
-    else if (dep.status === "HABIS_MANFAAT") countHabisManfaat++;
   }
 
   const enriched = rows.map((a) => {
