@@ -13,6 +13,7 @@ enum UploadType {
   PEMASUKAN
   PENGELUARAN
   ASET
+  PINDAH_AKUN
 }
 
 enum UploadStatus {
@@ -42,6 +43,7 @@ model UploadBatch {
   pemasukan   Pemasukan[]
   pengeluaran Pengeluaran[]
   aset        Aset[]
+  pindahAkun  PindahAkun[]
 }
 
 // ─── Pemasukan ───────────────────────────────────────────
@@ -149,3 +151,27 @@ model CategorizationRule {
   @@index([type, isActive])
   @@index([keyword])
 }
+
+// ─── Pindah Akun (Transfer Kas/Bank) ──────────────────────
+
+model PindahAkun {
+  id             String      @id @default(uuid())
+  tanggal        DateTime
+  dariAkun       String
+  mataUangAsal   String      @default("IDR")
+  keAkun         String
+  mataUangTujuan String      @default("IDR")
+  nominal        Decimal     @db.Decimal(18, 2)
+  catatan        String?     @db.Text
+
+  uploadBatchId  String
+  uploadBatch    UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+
+  createdAt      DateTime    @default(now())
+
+  @@index([tanggal])
+  @@index([dariAkun])
+  @@index([keAkun])
+  @@index([uploadBatchId])
+}
+
