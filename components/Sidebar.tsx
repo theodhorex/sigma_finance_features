@@ -13,11 +13,13 @@ import {
   ChevronDown,
   FileUp,
   Tag,
+  ArrowLeftRight,
 } from "lucide-react";
 
 const navItems: { name: string; href: string; icon: React.ElementType; hasChildren?: boolean }[] = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   { name: "Pencatatan", href: "/pencatatan", icon: FileUp },
+  { name: "Pindah Akun", href: "/detail/pindah-akun", icon: ArrowLeftRight },
   { name: "Rules Kategori", href: "/rules", icon: Tag },
 ];
 
