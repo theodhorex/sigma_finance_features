@@ -59,23 +59,34 @@ function parseExcelDate(value: unknown): Date {
   if (typeof value === "number") {
     // Excel serial date number → konvert ke Date nyata
     const info = XLSX.SSF.parse_date_code(value);
-    if (info) return new Date(info.y, info.m - 1, info.d);
+    if (info) return new Date(Date.UTC(info.y, info.m - 1, info.d));
     return new Date(0);
   }
   if (typeof value === "string") {
-    // Coba format DD/MM/YYYY
-    const parts = value.split("/");
+    const trimmed = value.trim();
+    // Coba format DD/MM/YYYY atau D/M/YYYY
+    const parts = trimmed.split("/");
     if (parts.length === 3) {
       const [a, b, c] = parts;
-      // Deteksi apakah format D/M/YYYY atau M/D/YYYY berdasarkan nilai
-      // Jika bagian tengah > 12 → pasti hari (format D/M/YYYY tapi dibalik)
-      const day = parseInt(a), month = parseInt(b), year = parseInt(c);
-      if (month >= 1 && month <= 12) {
-        return new Date(`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+      const day = parseInt(a, 10);
+      const month = parseInt(b, 10);
+      const year = parseInt(c, 10);
+      if (year > 1000 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        return new Date(Date.UTC(year, month - 1, day));
       }
-      return new Date(`${c}-${a}-${b}`);
     }
-    return new Date(value);
+    // Coba format YYYY-MM-DD
+    const isoParts = trimmed.split("-");
+    if (isoParts.length === 3) {
+      const [y, m, d] = isoParts;
+      const year = parseInt(y, 10);
+      const month = parseInt(m, 10);
+      const day = parseInt(d, 10);
+      if (year > 1000 && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        return new Date(Date.UTC(year, month - 1, day));
+      }
+    }
+    return new Date(trimmed);
   }
   return new Date();
 }
@@ -159,7 +170,7 @@ function readRows(
   buffer: Buffer,
   keyColumns: string[]
 ): { row: Record<string, unknown>; excelRow: number }[] {
-  const wb = XLSX.read(buffer, { type: "buffer", cellDates: false });
+  const wb = XLSX.read(buffer, { type: "buffer", cellDates: false, raw: true });
   const sheet = wb.Sheets[wb.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
     defval: "",
