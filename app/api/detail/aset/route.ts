@@ -173,3 +173,181 @@ export async function GET(req: NextRequest) {
     },
   });
 }
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const {
+      id,
+      namaAset,
+      kode,
+      spesifikasi,
+      lokasi,
+      hargaBeli,
+      tahunPembelian,
+      umurEkonomisThn,
+      nilaiResidu,
+      keterangan,
+      catatanEdit,
+    } = body;
+
+    if (!id) {
+      return NextResponse.json({ error: "ID aset wajib diisi" }, { status: 400 });
+    }
+
+    const current = await prisma.aset.findUnique({ where: { id } });
+    if (!current) {
+      return NextResponse.json({ error: "Aset tidak ditemukan" }, { status: 404 });
+    }
+
+    const newHargaBeli =
+      hargaBeli !== undefined && hargaBeli !== null
+        ? Number(hargaBeli)
+        : Number(current.hargaBeli);
+    const newUmur =
+      umurEkonomisThn !== undefined && umurEkonomisThn !== "" && umurEkonomisThn !== null
+        ? Number(umurEkonomisThn)
+        : null;
+    const newResidu =
+      nilaiResidu !== undefined && nilaiResidu !== "" && nilaiResidu !== null
+        ? Number(nilaiResidu)
+        : null;
+    const newTahunPembelian = tahunPembelian ? new Date(tahunPembelian) : null;
+    const newNamaAset =
+      namaAset !== undefined ? String(namaAset).trim() : current.namaAset;
+    const newKode =
+      kode !== undefined ? (kode ? String(kode).trim() : null) : current.kode;
+    const newSpesifikasi =
+      spesifikasi !== undefined
+        ? spesifikasi
+          ? String(spesifikasi).trim()
+          : null
+        : current.spesifikasi;
+    const newLokasi =
+      lokasi !== undefined ? (lokasi ? String(lokasi).trim() : null) : current.lokasi;
+    const newKeterangan =
+      keterangan !== undefined
+        ? keterangan
+          ? String(keterangan).trim()
+          : null
+        : current.keterangan;
+
+    // Catat deteksi perubahan
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+
+    if (newNamaAset !== current.namaAset) {
+      changes.namaAset = { from: current.namaAset, to: newNamaAset };
+    }
+    if (newKode !== current.kode) {
+      changes.kode = { from: current.kode, to: newKode };
+    }
+    if (newSpesifikasi !== current.spesifikasi) {
+      changes.spesifikasi = { from: current.spesifikasi, to: newSpesifikasi };
+    }
+    if (newLokasi !== current.lokasi) {
+      changes.lokasi = { from: current.lokasi, to: newLokasi };
+    }
+    if (newHargaBeli !== Number(current.hargaBeli)) {
+      changes.hargaBeli = { from: Number(current.hargaBeli), to: newHargaBeli };
+    }
+    if (newUmur !== current.umurEkonomisThn) {
+      changes.umurEkonomisThn = { from: current.umurEkonomisThn, to: newUmur };
+    }
+    const currentResiduNum = current.nilaiResidu ? Number(current.nilaiResidu) : null;
+    if (newResidu !== currentResiduNum) {
+      changes.nilaiResidu = { from: currentResiduNum, to: newResidu };
+    }
+    const currentTglStr = current.tahunPembelian
+      ? current.tahunPembelian.toISOString().split("T")[0]
+      : null;
+    const newTglStr = newTahunPembelian
+      ? newTahunPembelian.toISOString().split("T")[0]
+      : null;
+    if (newTglStr !== currentTglStr) {
+      changes.tahunPembelian = { from: currentTglStr, to: newTglStr };
+    }
+    if (newKeterangan !== current.keterangan) {
+      changes.keterangan = { from: current.keterangan, to: newKeterangan };
+    }
+
+    const hasChanges = Object.keys(changes).length > 0;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const asetUpdated = await tx.aset.update({
+        where: { id },
+        data: {
+          namaAset: newNamaAset,
+          kode: newKode,
+          spesifikasi: newSpesifikasi,
+          lokasi: newLokasi,
+          hargaBeli: newHargaBeli,
+          tahunPembelian: newTahunPembelian,
+          umurEkonomisThn: newUmur,
+          nilaiResidu: newResidu,
+          keterangan: newKeterangan,
+        },
+      });
+
+      if (hasChanges) {
+        await tx.asetHistory.create({
+          data: {
+            asetId: id,
+            action: "UPDATE",
+            changes: JSON.stringify(changes),
+            catatan: catatanEdit ? String(catatanEdit).trim() : null,
+          },
+        });
+      }
+
+      return asetUpdated;
+    });
+
+    const now = new Date();
+    const dep = hitungDepresiasiAset(
+      Number(updated.hargaBeli),
+      updated.nilaiResidu ? Number(updated.nilaiResidu) : null,
+      updated.umurEkonomisThn,
+      updated.tahunPembelian,
+      now
+    );
+
+    return NextResponse.json({
+      success: true,
+      message: "Data aset berhasil diperbarui",
+      data: {
+        id: updated.id,
+        namaAset: updated.namaAset,
+        kode: updated.kode,
+        spesifikasi: updated.spesifikasi,
+        lokasi: updated.lokasi,
+        hargaBeli: Number(updated.hargaBeli),
+        nilaiResidu: updated.nilaiResidu ? Number(updated.nilaiResidu) : null,
+        umurEkonomisThn: updated.umurEkonomisThn,
+        tahunPembelian: updated.tahunPembelian
+          ? updated.tahunPembelian.toISOString()
+          : null,
+        keterangan: updated.keterangan,
+        imageUrl: updated.imageUrl,
+        depresiasiTahunan: dep.depresiasiTahunan,
+        depresiasiBulanan: dep.depresiasiBulanan,
+        bulanTerpakai: dep.bulanTerpakai,
+        akumulasiDepresiasi: dep.akumulasiDepresiasi,
+        nilaiBuku: dep.nilaiBuku,
+        persenPenyusutan: dep.persenPenyusutan,
+        status: dep.status,
+        isComplete: dep.isComplete,
+      },
+    });
+  } catch (error) {
+    console.error("Error updating aset:", error);
+    return NextResponse.json(
+      {
+        error:
+          "Gagal memperbarui data aset: " +
+          (error instanceof Error ? error.message : "Internal error"),
+      },
+      { status: 500 }
+    );
+  }
+}
+
