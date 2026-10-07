@@ -25,20 +25,6 @@ export async function GET(req: NextRequest) {
     baseWhere.namaAset = { contains: q };
   }
 
-  const where: Record<string, unknown> = { ...baseWhere };
-
-  if (statusFilter === "BELUM_LENGKAP") {
-    where.OR = [
-      { tahunPembelian: null },
-      { umurEkonomisThn: null },
-      { nilaiResidu: null },
-    ];
-  } else if (statusFilter === "AKTIF" || statusFilter === "HABIS_MANFAAT") {
-    where.tahunPembelian = { not: null };
-    where.umurEkonomisThn = { not: null };
-    where.nilaiResidu = { not: null };
-  }
-
   // Mode suggest untuk autocomplete
   if (isSuggest && q) {
     const suggestions = await prisma.aset.findMany({
@@ -51,42 +37,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ suggestions: suggestions.map((r) => r.namaAset) });
   }
 
-  const [allBase, allMatching, rows, total] = await Promise.all([
-    prisma.aset.findMany({
-      where: baseWhere,
-      select: {
-        hargaBeli: true,
-        nilaiResidu: true,
-        umurEkonomisThn: true,
-        tahunPembelian: true,
-      },
-    }),
-    prisma.aset.findMany({
-      where,
-      select: {
-        hargaBeli: true,
-        nilaiResidu: true,
-        umurEkonomisThn: true,
-        tahunPembelian: true,
-      },
-    }),
-    prisma.aset.findMany({
-      where,
-      orderBy: [{ namaAset: "asc" }, { kode: "asc" }],
-      skip,
-      take: limit,
-    }),
-    prisma.aset.count({ where }),
-  ]);
+  const allAssets = await prisma.aset.findMany({
+    where: baseWhere,
+    orderBy: [{ namaAset: "asc" }, { kode: "asc" }],
+  });
 
   const now = new Date();
 
-  // Hitung total tab counts dari base (tidak terpengaruh statusFilter yang sedang aktif)
   let countBelumLengkap = 0;
   let countAktif = 0;
   let countHabisManfaat = 0;
 
-  for (const a of allBase) {
+  const enrichedAll = allAssets.map((a) => {
     const dep = hitungDepresiasiAset(
       Number(a.hargaBeli),
       a.nilaiResidu ? Number(a.nilaiResidu) : null,
@@ -94,37 +56,10 @@ export async function GET(req: NextRequest) {
       a.tahunPembelian,
       now
     );
+
     if (dep.status === "BELUM_LENGKAP") countBelumLengkap++;
     else if (dep.status === "AKTIF") countAktif++;
     else if (dep.status === "HABIS_MANFAAT") countHabisManfaat++;
-  }
-
-  // Hitung total agregat kartu ringkasan untuk data yang sedang difilter saat ini
-  let totalNilaiBuku = 0;
-  let totalHargaBeli = 0;
-  let totalAkumulasiDepresiasi = 0;
-
-  for (const a of allMatching) {
-    const dep = hitungDepresiasiAset(
-      Number(a.hargaBeli),
-      a.nilaiResidu ? Number(a.nilaiResidu) : null,
-      a.umurEkonomisThn,
-      a.tahunPembelian,
-      now
-    );
-    totalHargaBeli += Number(a.hargaBeli);
-    totalNilaiBuku += dep.nilaiBuku;
-    totalAkumulasiDepresiasi += dep.akumulasiDepresiasi;
-  }
-
-  const enriched = rows.map((a) => {
-    const dep = hitungDepresiasiAset(
-      Number(a.hargaBeli),
-      a.nilaiResidu ? Number(a.nilaiResidu) : null,
-      a.umurEkonomisThn,
-      a.tahunPembelian,
-      now
-    );
 
     return {
       id: a.id,
@@ -149,23 +84,39 @@ export async function GET(req: NextRequest) {
     };
   });
 
-  // Jika ada filter khusus AKTIF atau HABIS_MANFAAT yang dihitung runtime
-  const filteredData = (statusFilter === "AKTIF" || statusFilter === "HABIS_MANFAAT")
-    ? enriched.filter((item) => item.status === statusFilter)
-    : enriched;
+  // Filter berdasarkan tab status yang dipilih
+  let filtered = enrichedAll;
+  if (statusFilter && statusFilter !== "ALL") {
+    filtered = enrichedAll.filter((item) => item.status === statusFilter);
+  }
+
+  // Hitung total agregat kartu ringkasan untuk data yang sedang difilter
+  let totalNilaiBuku = 0;
+  let totalHargaBeli = 0;
+  let totalAkumulasiDepresiasi = 0;
+
+  for (const item of filtered) {
+    totalHargaBeli += item.hargaBeli;
+    totalNilaiBuku += item.nilaiBuku;
+    totalAkumulasiDepresiasi += item.akumulasiDepresiasi;
+  }
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const paginatedRows = filtered.slice(skip, skip + limit);
 
   return NextResponse.json({
-    data: filteredData,
+    data: paginatedRows,
     meta: {
       total,
       page,
       limit,
-      totalPages: Math.ceil(total / limit),
+      totalPages,
       totalNilaiBuku,
       totalHargaBeli,
       totalAkumulasiDepresiasi,
       counts: {
-        total: allBase.length,
+        total: enrichedAll.length,
         aktif: countAktif,
         habisManfaat: countHabisManfaat,
         belumLengkap: countBelumLengkap,
