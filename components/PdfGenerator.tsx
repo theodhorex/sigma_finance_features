@@ -8,9 +8,14 @@ interface PdfRow { label: string; count?: number; total: number; }
 interface LaporanPdfData {
   period: { label: string };
   neraca: {
-    aset: { nama: string; nilaiBuku: number }[];
+    asetRingkasan?: {
+      totalUnit: number;
+      totalHargaBeli: number;
+      totalAkumulasiPenyusutan: number;
+      nilaiBuku: number;
+    };
     totalAset: number;
-    liabilitas: { nama: string; sisa: number }[];
+    liabilitas: { kategori: string; total: number }[];
     totalLiabilitas: number;
     ekuitas: { labaRugiBerjalan: number; modalPemilik: number };
     totalEkuitas: number;
@@ -32,12 +37,9 @@ function rp(val: number) {
 function generatePDFHtml(data: LaporanPdfData): string {
   const { period, neraca, labaRugi } = data;
 
-  const neracaRows = neraca.aset.map(a => `
-    <tr><td>${a.nama}</td><td class="amount">${rp(a.nilaiBuku)}</td></tr>`).join("");
-
   const liabilitasRows = neraca.liabilitas && neraca.liabilitas.length > 0
     ? neraca.liabilitas.map(l => `
-      <tr><td>${l.nama}</td><td class="amount">${rp(l.sisa)}</td></tr>`).join("")
+      <tr><td>${l.kategori}</td><td class="amount">${rp(l.total)}</td></tr>`).join("")
     : '<tr><td colspan="2" style="color:#999;font-style:italic">Tidak ada liabilitas aktif</td></tr>';
 
   const pendapatanRows = labaRugi.pendapatan.map(r => `
@@ -88,7 +90,18 @@ function generatePDFHtml(data: LaporanPdfData): string {
     <h3>Neraca (Laporan Posisi Keuangan)</h3>
     <table>
       <tr class="subheader"><td colspan="2">ASET</td></tr>
-      ${neracaRows || '<tr><td colspan="2" style="color:#999;font-style:italic">Tidak ada data</td></tr>'}
+      <tr>
+        <td>Aset Tetap (Harga Perolehan)</td>
+        <td class="amount">${rp(neraca.asetRingkasan?.totalHargaBeli ?? neraca.totalAset)}</td>
+      </tr>
+      <tr>
+        <td>Akumulasi Penyusutan Aset Tetap</td>
+        <td class="amount red">-${rp(neraca.asetRingkasan?.totalAkumulasiPenyusutan ?? 0)}</td>
+      </tr>
+      <tr style="font-weight:600">
+        <td style="padding-left:8px;">Nilai Buku Bersih (${neraca.asetRingkasan?.totalUnit ?? 0} unit aset)</td>
+        <td class="amount">${rp(neraca.totalAset)}</td>
+      </tr>
       <tr class="total-row"><td>Total Aset</td><td class="amount">${rp(neraca.totalAset)}</td></tr>
 
       <tr style="height:12px"></tr>

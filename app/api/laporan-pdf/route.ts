@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const [pendapatanRows, bebanRows, allAset, activeLiabilitas] = await Promise.all([
     prisma.pemasukan.groupBy({ by: ["liniBisnis"], _sum: { diterima: true }, _count: { id: true }, where: { tanggal: range }, orderBy: { _sum: { diterima: "desc" } } }),
     prisma.pengeluaran.groupBy({ by: ["kategori"], _sum: { nominal: true }, _count: { id: true }, where: { tanggal: range }, orderBy: { _sum: { nominal: "desc" } } }),
-    prisma.aset.findMany({ select: { namaAset: true, kode: true, hargaBeli: true, nilaiResidu: true, umurEkonomisThn: true, tahunPembelian: true } }),
+    prisma.aset.findMany({ select: { hargaBeli: true, nilaiResidu: true, umurEkonomisThn: true, tahunPembelian: true } }),
     prisma.liabilitas.findMany({
       where: { tanggal: { lte: range.lte }, sisa: { gt: 0 } },
       orderBy: [{ kategori: "asc" }, { sisa: "desc" }],
@@ -28,25 +28,38 @@ export async function GET(req: NextRequest) {
   const totalBeban = bebanRows.reduce((s, r) => s + Number(r._sum.nominal ?? 0), 0);
   const labaBersih = totalPendapatan - totalBeban;
   const targetDate = new Date(year, month + 1, 0, 23, 59, 59, 999);
-  const totalAset = allAset.reduce(
-    (s, a) =>
-      s +
-      calcNilaiBuku(
-        Number(a.hargaBeli),
-        a.nilaiResidu ? Number(a.nilaiResidu) : null,
-        a.umurEkonomisThn,
-        a.tahunPembelian,
-        targetDate
-      ),
-    0
-  );
 
-  const liabilitasRows = activeLiabilitas.map((l) => ({
-    nama: l.pihakPemberi ? `${l.nama} (${l.pihakPemberi})` : l.nama,
-    kategori: l.kategori,
-    sisa: Number(l.sisa),
+  let totalHargaBeli = 0;
+  let totalNilaiBuku = 0;
+
+  for (const a of allAset) {
+    const hb = Number(a.hargaBeli);
+    totalHargaBeli += hb;
+    totalNilaiBuku += calcNilaiBuku(
+      hb,
+      a.nilaiResidu ? Number(a.nilaiResidu) : null,
+      a.umurEkonomisThn,
+      a.tahunPembelian,
+      targetDate
+    );
+  }
+
+  const totalAset = totalNilaiBuku;
+  const totalAkumulasiPenyusutan = Math.max(0, totalHargaBeli - totalAset);
+
+  // Ringkas liabilitas per kategori agar tabel proporsional dan tidak kepanjangan
+  const liabilitasKategoriMap = new Map<string, number>();
+  for (const l of activeLiabilitas) {
+    const kat = l.kategori || "Hutang Usaha";
+    const sisa = Number(l.sisa);
+    liabilitasKategoriMap.set(kat, (liabilitasKategoriMap.get(kat) || 0) + sisa);
+  }
+  const liabilitasKategoriRows = Array.from(liabilitasKategoriMap.entries()).map(([kategori, total]) => ({
+    kategori,
+    total,
   }));
-  const totalLiabilitas = liabilitasRows.reduce((s, l) => s + l.sisa, 0);
+
+  const totalLiabilitas = liabilitasKategoriRows.reduce((s, l) => s + l.total, 0);
   const totalEkuitas = totalAset - totalLiabilitas;
   const modalPemilik = totalEkuitas - labaBersih;
 
@@ -55,18 +68,14 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     period: { year, month, label: `${BULAN[month]} ${year}` },
     neraca: {
-      aset: allAset.map((a) => ({
-        nama: `${a.namaAset}${a.kode ? ` (${a.kode})` : ""}`,
-        nilaiBuku: calcNilaiBuku(
-          Number(a.hargaBeli),
-          a.nilaiResidu ? Number(a.nilaiResidu) : null,
-          a.umurEkonomisThn,
-          a.tahunPembelian,
-          targetDate
-        ),
-      })),
+      asetRingkasan: {
+        totalUnit: allAset.length,
+        totalHargaBeli,
+        totalAkumulasiPenyusutan,
+        nilaiBuku: totalAset,
+      },
       totalAset,
-      liabilitas: liabilitasRows,
+      liabilitas: liabilitasKategoriRows,
       totalLiabilitas,
       ekuitas: { labaRugiBerjalan: labaBersih, modalPemilik },
       totalEkuitas,
