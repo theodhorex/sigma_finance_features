@@ -18,8 +18,8 @@ export async function POST(req: NextRequest) {
     if (!keyword || !type || !targetValue) {
       return NextResponse.json({ error: "keyword, type, dan targetValue wajib diisi." }, { status: 400 });
     }
-    if (!["PEMASUKAN", "PENGELUARAN", "ASET"].includes(type)) {
-      return NextResponse.json({ error: "type tidak valid." }, { status: 400 });
+    if (!["PEMASUKAN", "PENGELUARAN", "ASET", "LIABILITAS"].includes(type)) {
+      return NextResponse.json({ error: "type tidak valid. Pilih: PEMASUKAN, PENGELUARAN, ASET, atau LIABILITAS." }, { status: 400 });
     }
 
     const rule = await prisma.categorizationRule.create({
@@ -33,7 +33,9 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json(rule, { status: 201 });
   } catch (e) {
-    return NextResponse.json({ error: "Gagal membuat rule." }, { status: 500 });
+    console.error("[RULES_CREATE_ERROR]", e);
+    const message = e instanceof Error ? e.message : "Gagal membuat rule.";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 

@@ -11,6 +11,14 @@ export async function GET(req: NextRequest) {
   const month = parseInt(searchParams.get("month") ?? String(now.getMonth()));
   const entitas = (searchParams.get("entitas") ?? "SEMUA").toUpperCase();
 
+  // F-09: Validasi range month (0-11)
+  if (month < 0 || month > 11) {
+    return NextResponse.json(
+      { error: "Parameter month harus antara 0 (Januari) dan 11 (Desember)." },
+      { status: 400 }
+    );
+  }
+
   const range = {
     gte: new Date(year, month, 1),
     lte: new Date(year, month + 1, 0, 23, 59, 59, 999),

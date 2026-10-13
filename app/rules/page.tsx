@@ -4,12 +4,12 @@ import AppShell from "@/components/AppShell";
 import { useState, useEffect, useCallback } from "react";
 import {
   Plus, Trash2, ToggleLeft, ToggleRight, Loader2,
-  Search, Tag, TrendingUp, TrendingDown, Boxes,
+  Search, Tag, TrendingUp, TrendingDown, Boxes, Landmark,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────
 
-type UploadType = "PEMASUKAN" | "PENGELUARAN" | "ASET";
+type UploadType = "PEMASUKAN" | "PENGELUARAN" | "ASET" | "LIABILITAS";
 
 interface Rule {
   id: string;
@@ -27,6 +27,7 @@ const TYPE_CONFIG = {
   PEMASUKAN: { label: "Pemasukan", color: "text-emerald-400 bg-emerald-400/10", icon: TrendingUp },
   PENGELUARAN: { label: "Pengeluaran", color: "text-rose-400 bg-rose-400/10", icon: TrendingDown },
   ASET: { label: "Aset", color: "text-blue-400 bg-blue-400/10", icon: Boxes },
+  LIABILITAS: { label: "Liabilitas", color: "text-orange-400 bg-orange-400/10", icon: Landmark },
 };
 
 const FILTER_TABS: { label: string; value: "ALL" | UploadType }[] = [
@@ -34,6 +35,7 @@ const FILTER_TABS: { label: string; value: "ALL" | UploadType }[] = [
   { label: "Pemasukan", value: "PEMASUKAN" },
   { label: "Pengeluaran", value: "PENGELUARAN" },
   { label: "Aset", value: "ASET" },
+  { label: "Liabilitas", value: "LIABILITAS" },
 ];
 
 // ─── Main Page ────────────────────────────────────────────
@@ -150,7 +152,7 @@ export default function RulesPage() {
             <div>
               <label className="block text-xs text-gray-400 mb-1.5">Tipe File</label>
               <div className="flex gap-1.5">
-                {(["PENGELUARAN", "PEMASUKAN", "ASET"] as UploadType[]).map((t) => {
+                {(["PENGELUARAN", "PEMASUKAN", "ASET", "LIABILITAS"] as UploadType[]).map((t) => {
                   const cfg = TYPE_CONFIG[t];
                   return (
                     <button
@@ -189,7 +191,7 @@ export default function RulesPage() {
               <label className="block text-xs text-gray-400 mb-1.5">
                 Kategori Tujuan{" "}
                 <span className="text-gray-600">
-                  {form.type === "PEMASUKAN" ? "(nilai Lini Bisnis)" : "(nilai Kategori)"}
+                  {form.type === "PEMASUKAN" ? "(nilai Lini Bisnis)" : form.type === "LIABILITAS" ? "(nilai Kategori Hutang)" : "(nilai Kategori)"}
                 </span>
               </label>
               <input
