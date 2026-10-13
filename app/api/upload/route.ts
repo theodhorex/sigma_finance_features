@@ -5,6 +5,7 @@ import {
   parsePengeluaran,
   parseAset,
   parsePindahAkun,
+  parseLiabilitas,
 } from "@/lib/parsers";
 import { applyRules, fetchActiveRules } from "@/lib/categorize";
 
@@ -19,9 +20,9 @@ export async function POST(req: NextRequest) {
     if (!file) {
       return NextResponse.json({ error: "File wajib diunggah." }, { status: 400 });
     }
-    if (!["PEMASUKAN", "PENGELUARAN", "ASET", "PINDAH_AKUN"].includes(type ?? "")) {
+    if (!["PEMASUKAN", "PENGELUARAN", "ASET", "PINDAH_AKUN", "LIABILITAS"].includes(type ?? "")) {
       return NextResponse.json(
-        { error: "Tipe tidak valid. Pilih: PEMASUKAN, PENGELUARAN, ASET, atau PINDAH_AKUN." },
+        { error: "Tipe tidak valid. Pilih: PEMASUKAN, PENGELUARAN, ASET, PINDAH_AKUN, atau LIABILITAS." },
         { status: 400 }
       );
     }
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
     const batch = await prisma.uploadBatch.create({
       data: {
         filename: file.name,
-        type: type as "PEMASUKAN" | "PENGELUARAN" | "ASET" | "PINDAH_AKUN",
+        type: type as "PEMASUKAN" | "PENGELUARAN" | "ASET" | "PINDAH_AKUN" | "LIABILITAS",
         status: "PENDING",
       },
     });
@@ -93,6 +94,14 @@ export async function POST(req: NextRequest) {
       await prisma.pindahAkun.createMany({
         data: rows.map((r) => ({ ...r, uploadBatchId: batch.id })),
       });
+
+    // ── LIABILITAS (KEWAJIBAN / HUTANG) ──────────────────
+    } else if (type === "LIABILITAS") {
+      const rows = parseLiabilitas(buffer);
+      totalRows = rows.length;
+      await prisma.liabilitas.createMany({
+        data: rows.map((r) => ({ ...r, uploadBatchId: batch.id })),
+      });
     }
 
     // ── Update batch jadi PROCESSED ───────────────────
@@ -119,7 +128,7 @@ export async function POST(req: NextRequest) {
           where: { id: batchId },
           data: { status: "FAILED" },
         });
-      } catch (_) {
+      } catch {
         // ignore update error
       }
     }
