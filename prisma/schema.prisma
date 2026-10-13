@@ -207,7 +207,8 @@ model Liabilitas {
 
   @@index([tanggal])
   @@index([kategori])
-  @@index([status])
+  @@index([status, sisa])
+  @@index([jatuhTempo])
   @@index([uploadBatchId])
 }
 

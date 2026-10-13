@@ -98,9 +98,24 @@ export async function POST(req: NextRequest) {
     // ── LIABILITAS (KEWAJIBAN / HUTANG) ──────────────────
     } else if (type === "LIABILITAS") {
       const rows = parseLiabilitas(buffer);
+      const rules = await fetchActiveRules("LIABILITAS");
       totalRows = rows.length;
+
+      const enriched = rows.map((r) => {
+        if (!r.kategori || r.kategori.trim() === "" || r.kategori.toLowerCase() === "lainnya") {
+          const matched =
+            applyRules(r.nama, rules) ||
+            (r.pihakPemberi ? applyRules(r.pihakPemberi, rules) : null);
+          if (matched) {
+            applied++;
+            return { ...r, kategori: matched };
+          }
+        }
+        return r;
+      });
+
       await prisma.liabilitas.createMany({
-        data: rows.map((r) => ({ ...r, uploadBatchId: batch.id })),
+        data: enriched.map((r) => ({ ...r, uploadBatchId: batch.id })),
       });
     }
 

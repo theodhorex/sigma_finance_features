@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   X,
   CreditCard,
@@ -45,6 +45,14 @@ function formatCurrency(v: number, currency: string) {
   return formatRp(v);
 }
 
+function getTodayStr() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export default function BayarLiabilitasModal({
   isOpen,
   onClose,
@@ -52,24 +60,10 @@ export default function BayarLiabilitasModal({
   liabilitas,
 }: BayarLiabilitasModalProps) {
   const [bayarNominal, setBayarNominal] = useState<string>("");
-  const [tanggalBayar, setTanggalBayar] = useState<string>("");
+  const [tanggalBayar, setTanggalBayar] = useState<string>(getTodayStr);
   const [catatan, setCatatan] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (isOpen && liabilitas) {
-      setBayarNominal("");
-      // Default to today's date YYYY-MM-DD
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, "0");
-      const d = String(now.getDate()).padStart(2, "0");
-      setTanggalBayar(`${y}-${m}-${d}`);
-      setCatatan("");
-      setErrorMsg(null);
-    }
-  }, [isOpen, liabilitas]);
 
   if (!isOpen || !liabilitas) return null;
 

@@ -654,6 +654,7 @@ export default function DetailLiabilitasPage() {
 
       {/* ── Modal Bayar Liabilitas ─────────────────────── */}
       <BayarLiabilitasModal
+        key={selectedLiabilitas?.id || "bayar-modal"}
         isOpen={modalOpen}
         onClose={() => {
           setModalOpen(false);

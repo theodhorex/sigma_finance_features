@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { UploadType } from "@prisma/client";
 
 interface Rule {
   keyword: string;
@@ -25,7 +26,7 @@ export function applyRules(description: string, rules: Rule[]): string | null {
 /**
  * Ambil semua rules aktif dari DB, di-cache per request.
  */
-export async function fetchActiveRules(type: "PEMASUKAN" | "PENGELUARAN" | "ASET") {
+export async function fetchActiveRules(type: UploadType) {
   return prisma.categorizationRule.findMany({
     where: { type, isActive: true },
     select: { keyword: true, targetValue: true, priority: true },
