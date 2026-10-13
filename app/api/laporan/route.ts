@@ -139,6 +139,7 @@ export async function GET(req: NextRequest) {
   const modalPemilik = totalEkuitas - labaBersih;
 
   return NextResponse.json({
+    generatedAt: new Date().toISOString(),
     period: { year, month },
     entitas,
     labaRugi: {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { Calendar, Download, Loader2 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────
 
@@ -33,6 +33,7 @@ interface LiabilitasNeracaRow {
 }
 
 interface LaporanData {
+  generatedAt?: string;
   entitas: Entitas;
   labaRugi: {
     pendapatan: LabaRugiRow[];
@@ -64,6 +65,20 @@ function formatRp(val: number) {
     currency: "IDR",
     maximumFractionDigits: 0,
   }).format(val);
+}
+
+function formatGeneratedDate(isoString: string) {
+  const d = new Date(isoString);
+  const datePart = d.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const timePart = d.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return `${datePart}, ${timePart}`;
 }
 
 function downloadCSV(filename: string, rows: string[][]) {
@@ -178,8 +193,12 @@ export default function FinancialReport() {
 
   function eksporLabaRugi() {
     if (!data) return;
+    const tglGenerate = data.generatedAt
+      ? formatGeneratedDate(data.generatedAt)
+      : formatGeneratedDate(new Date().toISOString());
     const rows: string[][] = [
       ["RINCIAN LABA RUGI"],
+      [`Tanggal Generate: ${tglGenerate}`],
       [""],
       ["PENDAPATAN"],
       ["Lini Bisnis / Sumber", "Jumlah Transaksi", "Total (IDR)"],
@@ -206,8 +225,12 @@ export default function FinancialReport() {
 
   function eksporNeraca() {
     if (!data) return;
+    const tglGenerate = data.generatedAt
+      ? formatGeneratedDate(data.generatedAt)
+      : formatGeneratedDate(new Date().toISOString());
     const rows: string[][] = [
       ["RINCIAN NERACA"],
+      [`Tanggal Generate: ${tglGenerate}`],
       [""],
       ["ASET"],
       ["Nama Aset", "Kode", "Lokasi", "Harga Beli (IDR)", "Nilai Buku (IDR)"],
@@ -257,24 +280,38 @@ export default function FinancialReport() {
     <div className="bg-[#111823] border border-[#1e293b] rounded-xl overflow-hidden mt-6">
       {/* Header: Tabs + Export Buttons */}
       <div className="px-5 py-4 border-b border-[#1e293b] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        {/* Tabs */}
-        <div className="flex gap-1">
-          {TABS.map((tab) => (
-            <button
-              key={tab.value}
-              onClick={() => {
-                setLoading(true);
-                setEntitas(tab.value);
-              }}
-              className={`px-4 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                entitas === tab.value
-                  ? "bg-blue-600 text-white"
-                  : "text-gray-400 hover:text-white hover:bg-[#1a222f]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        {/* Tabs & Tanggal Generate */}
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex gap-1">
+            {TABS.map((tab) => (
+              <button
+                key={tab.value}
+                onClick={() => {
+                  setLoading(true);
+                  setEntitas(tab.value);
+                }}
+                className={`px-4 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  entitas === tab.value
+                    ? "bg-blue-600 text-white"
+                    : "text-gray-400 hover:text-white hover:bg-[#1a222f]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {data?.generatedAt && !loading && (
+            <span className="text-[11px] text-gray-400 flex items-center gap-1.5 bg-[#1a222f] px-2.5 py-1 rounded-md border border-[#1e293b]/60">
+              <Calendar className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+              <span>
+                Digenerate:{" "}
+                <span className="text-gray-200 font-medium">
+                  {formatGeneratedDate(data.generatedAt)}
+                </span>
+              </span>
+            </span>
+          )}
         </div>
 
         {/* Export buttons */}

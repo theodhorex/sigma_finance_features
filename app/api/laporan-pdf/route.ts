@@ -68,6 +68,7 @@ export async function GET(req: NextRequest) {
   const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 
   return NextResponse.json({
+    generatedAt: new Date().toISOString(),
     period: { year, month, label: `${BULAN[month]} ${year}` },
     neraca: {
       asetRingkasan: {

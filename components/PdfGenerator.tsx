@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { FileDown, Loader2 } from "lucide-react";
+import { Calendar, FileDown, Loader2 } from "lucide-react";
 
 interface PdfRow { label: string; count?: number; total: number; }
 
 interface LaporanPdfData {
+  generatedAt?: string;
   period: { label: string };
   neraca: {
     asetRingkasan?: {
@@ -33,9 +34,24 @@ function rp(val: number) {
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(val);
 }
 
+function formatGeneratedDate(isoString: string) {
+  const d = new Date(isoString);
+  const datePart = d.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const timePart = d.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return `${datePart}, ${timePart}`;
+}
+
 // Generate PDF via browser print (no extra lib needed beyond CSS)
 function generatePDFHtml(data: LaporanPdfData): string {
-  const { period, neraca, labaRugi } = data;
+  const { period, neraca, labaRugi, generatedAt } = data;
+  const tglGenerate = generatedAt ? formatGeneratedDate(generatedAt) : formatGeneratedDate(new Date().toISOString());
 
   const liabilitasRows = neraca.liabilitas && neraca.liabilitas.length > 0
     ? neraca.liabilitas.map(l => `
@@ -60,6 +76,7 @@ function generatePDFHtml(data: LaporanPdfData): string {
   .header h1 { font-size: 16pt; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
   .header h2 { font-size: 12pt; font-weight: 600; margin-top: 4px; color: #333; }
   .header .period { font-size: 11pt; color: #555; margin-top: 2px; }
+  .header .generated-at { font-size: 9.5pt; color: #666; margin-top: 4px; font-style: italic; }
   .section { margin-bottom: 32px; }
   .section h3 { font-size: 12pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #ccc; padding-bottom: 6px; margin-bottom: 12px; }
   .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 32px; }
@@ -81,7 +98,8 @@ function generatePDFHtml(data: LaporanPdfData): string {
 <div class="header">
   <h1>SIGMA ICHIBOT</h1>
   <h2>Laporan Keuangan</h2>
-  <div class="period">${period.label}</div>
+  <div class="period">Periode: ${period.label}</div>
+  <div class="generated-at">Tanggal Generate: ${tglGenerate}</div>
 </div>
 
 <div class="two-col">
@@ -157,6 +175,10 @@ function generatePDFHtml(data: LaporanPdfData): string {
   </div>
 </div>
 
+<div style="margin-top: 32px; text-align: right; font-size: 8.5pt; color: #888; border-top: 1px dashed #ddd; padding-top: 8px;">
+  Laporan ini digenerate secara otomatis oleh SIGMA ICHIBOT pada ${tglGenerate}
+</div>
+
 <script>
   window.onload = () => window.print();
 </script>
@@ -174,6 +196,7 @@ export default function PdfGenerator() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
   const [loading, setLoading] = useState(false);
+  const [lastGeneratedAt, setLastGeneratedAt] = useState<string | null>(null);
 
   const handleGenerate = async () => {
     setLoading(true);
@@ -181,6 +204,7 @@ export default function PdfGenerator() {
       const res = await fetch(`/api/laporan-pdf?year=${year}&month=${month}`);
       if (!res.ok) throw new Error("Gagal mengambil data.");
       const data: LaporanPdfData = await res.json();
+      setLastGeneratedAt(data.generatedAt || new Date().toISOString());
       const html = generatePDFHtml(data);
       const win = window.open("", "_blank");
       if (win) {
@@ -205,6 +229,17 @@ export default function PdfGenerator() {
           <p className="text-xs text-gray-500 mt-1">
             Export laporan Neraca + Laba Rugi siap cetak dalam format PDF
           </p>
+          {lastGeneratedAt && (
+            <p className="text-[11px] text-gray-400 mt-1.5 flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+              <span>
+                Terakhir digenerate:{" "}
+                <span className="text-gray-200 font-medium">
+                  {formatGeneratedDate(lastGeneratedAt)}
+                </span>
+              </span>
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
