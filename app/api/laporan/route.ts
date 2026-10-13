@@ -110,7 +110,33 @@ export async function GET(req: NextRequest) {
   }));
 
   const totalAset = asetDetail.reduce((s, a) => s + a.nilaiBuku, 0);
-  const totalLiabilitas = 0; // Belum ada tabel liabilitas
+
+  // ── Liabilitas (Kewajiban aktif per akhir periode) ────
+  const activeLiabilitas = await prisma.liabilitas.findMany({
+    where: {
+      tanggal: { lte: targetDate },
+      sisa: { gt: 0 },
+    },
+    orderBy: [{ kategori: "asc" }, { sisa: "desc" }],
+  });
+
+  const liabilitasDetail = activeLiabilitas.map((l) => {
+    const rate = l.mataUang.toUpperCase() === "USD" ? usdRate : 1;
+    return {
+      id: l.id,
+      nama: l.nama,
+      kategori: l.kategori,
+      pihakPemberi: l.pihakPemberi,
+      nominal: Number(l.nominal) * rate,
+      terbayar: Number(l.terbayar) * rate,
+      sisa: Number(l.sisa) * rate,
+      status: l.status,
+    };
+  });
+
+  const totalLiabilitas = liabilitasDetail.reduce((s, l) => s + l.sisa, 0);
+  const totalEkuitas = totalAset - totalLiabilitas;
+  const modalPemilik = totalEkuitas - labaBersih;
 
   return NextResponse.json({
     period: { year, month },
@@ -133,12 +159,15 @@ export async function GET(req: NextRequest) {
     neraca: {
       aset: asetDetail,
       totalAset,
-      liabilitas: [],
+      liabilitas: liabilitasDetail,
       totalLiabilitas,
       ekuitas: {
+        modalPemilik,
         labaRugiBerjalan: labaBersih,
-        total: totalAset - totalLiabilitas,
+        total: totalEkuitas,
       },
+      totalPasiva: totalLiabilitas + totalEkuitas,
+      isBalanced: Math.abs(totalAset - (totalLiabilitas + totalEkuitas)) < 0.01,
     },
   });
 }

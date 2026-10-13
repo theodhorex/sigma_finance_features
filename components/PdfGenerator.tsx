@@ -10,6 +10,7 @@ interface LaporanPdfData {
   neraca: {
     aset: { nama: string; nilaiBuku: number }[];
     totalAset: number;
+    liabilitas: { nama: string; sisa: number }[];
     totalLiabilitas: number;
     ekuitas: { labaRugiBerjalan: number; modalPemilik: number };
     totalEkuitas: number;
@@ -33,6 +34,11 @@ function generatePDFHtml(data: LaporanPdfData): string {
 
   const neracaRows = neraca.aset.map(a => `
     <tr><td>${a.nama}</td><td class="amount">${rp(a.nilaiBuku)}</td></tr>`).join("");
+
+  const liabilitasRows = neraca.liabilitas && neraca.liabilitas.length > 0
+    ? neraca.liabilitas.map(l => `
+      <tr><td>${l.nama}</td><td class="amount">${rp(l.sisa)}</td></tr>`).join("")
+    : '<tr><td colspan="2" style="color:#999;font-style:italic">Tidak ada liabilitas aktif</td></tr>';
 
   const pendapatanRows = labaRugi.pendapatan.map(r => `
     <tr><td>${r.label}</td><td class="amount">${rp(r.total)}</td></tr>`).join("");
@@ -63,7 +69,7 @@ function generatePDFHtml(data: LaporanPdfData): string {
   table .grand-total td { font-weight: 800; font-size: 12pt; border-top: 2.5px double #111; padding-top: 8px; margin-top: 4px; }
   table .green { color: #16a34a; }
   table .red { color: #dc2626; }
-  .amount { font-variant-numeric: tabular-nums; }
+  table .amount { font-variant-numeric: tabular-nums; }
   .footer { margin-top: 60px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; text-align: center; font-size: 10pt; }
   .footer .sign-area { border-top: 1px solid #999; padding-top: 60px; margin-top: 8px; }
   @media print { body { padding: 0; } }
@@ -87,7 +93,7 @@ function generatePDFHtml(data: LaporanPdfData): string {
 
       <tr style="height:12px"></tr>
       <tr class="subheader"><td colspan="2">LIABILITAS</td></tr>
-      <tr><td>Hutang Usaha</td><td class="amount">${rp(0)}</td></tr>
+      ${liabilitasRows}
       <tr class="total-row"><td>Total Liabilitas</td><td class="amount">${rp(neraca.totalLiabilitas)}</td></tr>
 
       <tr style="height:12px"></tr>
@@ -168,7 +174,7 @@ export default function PdfGenerator() {
         win.document.write(html);
         win.document.close();
       }
-    } catch (e) {
+    } catch {
       alert("Gagal generate laporan. Pastikan sudah ada data.");
     } finally {
       setLoading(false);

@@ -21,6 +21,17 @@ interface AsetRow {
   nilaiBuku: number;
 }
 
+interface LiabilitasNeracaRow {
+  id: string;
+  nama: string;
+  kategori: string;
+  pihakPemberi: string | null;
+  nominal: number;
+  terbayar: number;
+  sisa: number;
+  status: string;
+}
+
 interface LaporanData {
   entitas: Entitas;
   labaRugi: {
@@ -33,12 +44,15 @@ interface LaporanData {
   neraca: {
     aset: AsetRow[];
     totalAset: number;
-    liabilitas: [];
+    liabilitas: LiabilitasNeracaRow[];
     totalLiabilitas: number;
     ekuitas: {
+      modalPemilik: number;
       labaRugiBerjalan: number;
       total: number;
     };
+    totalPasiva: number;
+    isBalanced: boolean;
   };
 }
 
@@ -145,7 +159,6 @@ export default function FinancialReport() {
   const [loading, setLoading] = useState(true);
 
   const fetchData = useCallback(async (ent: Entitas) => {
-    setLoading(true);
     try {
       const now = new Date();
       const res = await fetch(
@@ -208,9 +221,18 @@ export default function FinancialReport() {
       ["TOTAL ASET", "", "", "", String(data.neraca.totalAset)],
       [""],
       ["LIABILITAS"],
+      ["Nama Kewajiban", "Kategori", "Kreditor", "Nominal Pokok", "Sisa Hutang (IDR)"],
+      ...data.neraca.liabilitas.map((l) => [
+        l.nama,
+        l.kategori,
+        l.pihakPemberi ?? "",
+        String(l.nominal),
+        String(l.sisa),
+      ]),
       ["TOTAL LIABILITAS", "", "", "", String(data.neraca.totalLiabilitas)],
       [""],
       ["EKUITAS"],
+      ["Modal Pemilik", "", "", "", String(data.neraca.ekuitas.modalPemilik)],
       [
         "Laba (Rugi) Berjalan",
         "",
@@ -219,6 +241,7 @@ export default function FinancialReport() {
         String(data.neraca.ekuitas.labaRugiBerjalan),
       ],
       ["TOTAL EKUITAS", "", "", "", String(data.neraca.ekuitas.total)],
+      ["TOTAL PASIVA (LIABILITAS + EKUITAS)", "", "", "", String(data.neraca.totalPasiva)],
     ];
     downloadCSV("Neraca.csv", rows);
   }
@@ -239,7 +262,10 @@ export default function FinancialReport() {
           {TABS.map((tab) => (
             <button
               key={tab.value}
-              onClick={() => setEntitas(tab.value)}
+              onClick={() => {
+                setLoading(true);
+                setEntitas(tab.value);
+              }}
               className={`px-4 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                 entitas === tab.value
                   ? "bg-blue-600 text-white"
@@ -383,7 +409,23 @@ export default function FinancialReport() {
 
             {/* LIABILITAS */}
             <SectionLabel color="bg-orange-400" label="LIABILITAS" />
-            <EmptyRow />
+            {data.neraca.liabilitas.length === 0 ? (
+              <EmptyRow />
+            ) : (
+              data.neraca.liabilitas.slice(0, 8).map((l) => (
+                <AmountRow
+                  key={l.id}
+                  label={`${l.nama}${l.pihakPemberi ? ` (${l.pihakPemberi})` : ""}`}
+                  amount={l.sisa}
+                  color="text-orange-400"
+                />
+              ))
+            )}
+            {data.neraca.liabilitas.length > 8 && (
+              <p className="text-[11px] text-gray-600 px-1 mb-1">
+                +{data.neraca.liabilitas.length - 8} liabilitas lainnya...
+              </p>
+            )}
             <AmountRow
               label="Total Liabilitas"
               amount={data.neraca.totalLiabilitas}
@@ -395,6 +437,11 @@ export default function FinancialReport() {
 
             {/* EKUITAS */}
             <SectionLabel color="bg-purple-400" label="EKUITAS" />
+            <AmountRow
+              label="Modal Pemilik"
+              amount={data.neraca.ekuitas.modalPemilik}
+              color="text-purple-300"
+            />
             <AmountRow
               label="Laba (Rugi) Berjalan"
               amount={data.neraca.ekuitas.labaRugiBerjalan}
@@ -420,10 +467,9 @@ export default function FinancialReport() {
                 )}
               </span>
             </div>
-            {data.neraca.totalLiabilitas + data.neraca.ekuitas.total ===
-              data.neraca.totalAset && (
-              <p className="text-[11px] text-emerald-500 mt-1 text-right">
-                ✓ Neraca seimbang.
+            {data.neraca.isBalanced && (
+              <p className="text-[11px] text-emerald-400 mt-1 text-right flex items-center justify-end gap-1 font-medium">
+                <span>✓</span> Neraca Seimbang (Aset = Liabilitas + Ekuitas)
               </p>
             )}
           </div>

@@ -14,10 +14,14 @@ export async function GET(req: NextRequest) {
     lte: new Date(year, month + 1, 0, 23, 59, 59, 999),
   };
 
-  const [pendapatanRows, bebanRows, allAset] = await Promise.all([
+  const [pendapatanRows, bebanRows, allAset, activeLiabilitas] = await Promise.all([
     prisma.pemasukan.groupBy({ by: ["liniBisnis"], _sum: { diterima: true }, _count: { id: true }, where: { tanggal: range }, orderBy: { _sum: { diterima: "desc" } } }),
     prisma.pengeluaran.groupBy({ by: ["kategori"], _sum: { nominal: true }, _count: { id: true }, where: { tanggal: range }, orderBy: { _sum: { nominal: "desc" } } }),
     prisma.aset.findMany({ select: { namaAset: true, kode: true, hargaBeli: true, nilaiResidu: true, umurEkonomisThn: true, tahunPembelian: true } }),
+    prisma.liabilitas.findMany({
+      where: { tanggal: { lte: range.lte }, sisa: { gt: 0 } },
+      orderBy: [{ kategori: "asc" }, { sisa: "desc" }],
+    }),
   ]);
 
   const totalPendapatan = pendapatanRows.reduce((s, r) => s + Number(r._sum.diterima ?? 0), 0);
@@ -37,6 +41,15 @@ export async function GET(req: NextRequest) {
     0
   );
 
+  const liabilitasRows = activeLiabilitas.map((l) => ({
+    nama: l.pihakPemberi ? `${l.nama} (${l.pihakPemberi})` : l.nama,
+    kategori: l.kategori,
+    sisa: Number(l.sisa),
+  }));
+  const totalLiabilitas = liabilitasRows.reduce((s, l) => s + l.sisa, 0);
+  const totalEkuitas = totalAset - totalLiabilitas;
+  const modalPemilik = totalEkuitas - labaBersih;
+
   const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 
   return NextResponse.json({
@@ -53,10 +66,10 @@ export async function GET(req: NextRequest) {
         ),
       })),
       totalAset,
-      liabilitas: [],
-      totalLiabilitas: 0,
-      ekuitas: { labaRugiBerjalan: labaBersih, modalPemilik: 0 },
-      totalEkuitas: labaBersih,
+      liabilitas: liabilitasRows,
+      totalLiabilitas,
+      ekuitas: { labaRugiBerjalan: labaBersih, modalPemilik },
+      totalEkuitas,
     },
     labaRugi: {
       pendapatan: pendapatanRows.map(r => ({ label: r.liniBisnis, count: r._count.id, total: Number(r._sum.diterima ?? 0) })),
