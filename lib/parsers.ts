@@ -1,5 +1,4 @@
 import * as XLSX from "xlsx";
-import { Decimal } from "@prisma/client/runtime/library";
 
 // ─── Types ────────────────────────────────────────────────
 
@@ -49,6 +48,20 @@ export interface PindahAkunRow {
   keAkun: string;
   mataUangTujuan: string;
   nominal: number;
+  catatan: string | null;
+}
+
+export interface LiabilitasRow {
+  tanggal: Date;
+  nama: string;
+  kategori: string;
+  pihakPemberi: string | null;
+  jatuhTempo: Date | null;
+  nominal: number;
+  terbayar: number;
+  sisa: number;
+  mataUang: string;
+  status: "LUNAS" | "BELUM_LUNAS" | "SEBAGIAN";
   catatan: string | null;
 }
 
@@ -281,6 +294,69 @@ export function parsePindahAkun(buffer: Buffer): PindahAkunRow[] {
       nominal: num(row["Nominal"]),
       catatan: str(row["Catatan"]),
     })
+  );
+}
+
+function mapLiabilitasStatus(
+  rawStatus: unknown,
+  terbayar: number,
+  sisa: number
+): "LUNAS" | "BELUM_LUNAS" | "SEBAGIAN" {
+  const s = String(rawStatus ?? "").trim().toLowerCase();
+  if (s === "lunas" || sisa <= 0) return "LUNAS";
+  if (s === "sebagian") return "SEBAGIAN";
+  if (s === "belum lunas" || s === "belum_lunas") return "BELUM_LUNAS";
+  return terbayar > 0 ? "SEBAGIAN" : "BELUM_LUNAS";
+}
+
+export function parseLiabilitas(buffer: Buffer): LiabilitasRow[] {
+  return readRows(buffer, ["Tanggal", "Nama", "Nominal"]).map(
+    ({ row, excelRow }) => {
+      const nominal = num(row["Nominal"]);
+      const terbayar = num(row["Terbayar"]);
+      const hasSisa =
+        row["Sisa"] !== null &&
+        row["Sisa"] !== undefined &&
+        String(row["Sisa"]).trim() !== "";
+      const sisa = hasSisa ? num(row["Sisa"]) : Math.max(0, nominal - terbayar);
+
+      const rawJatuhTempo = row["Jatuh Tempo"] || row["Tanggal Jatuh Tempo"];
+      const hasJatuhTempo =
+        rawJatuhTempo !== null &&
+        rawJatuhTempo !== undefined &&
+        String(rawJatuhTempo).trim() !== "";
+      const jatuhTempo = hasJatuhTempo
+        ? validDate(
+            parseExcelDateSerial(rawJatuhTempo),
+            rawJatuhTempo,
+            excelRow,
+            "Jatuh Tempo"
+          )
+        : null;
+
+      const pihakPemberi = str(
+        row["Pihak Pemberi"] || row["Kreditor"] || row["Pemberi Pinjaman"]
+      );
+
+      return {
+        tanggal: validDate(
+          parseExcelDate(row["Tanggal"]),
+          row["Tanggal"],
+          excelRow,
+          "Tanggal"
+        ),
+        nama: String(row["Nama"] ?? "").trim(),
+        kategori: String(row["Kategori"] || "Hutang Usaha").trim(),
+        pihakPemberi,
+        jatuhTempo,
+        nominal,
+        terbayar,
+        sisa,
+        mataUang: String(row["Mata Uang"] || "IDR").trim(),
+        status: mapLiabilitasStatus(row["Status"], terbayar, sisa),
+        catatan: str(row["Catatan"]),
+      };
+    }
   );
 }
 
