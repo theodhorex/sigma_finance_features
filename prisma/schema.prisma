@@ -72,6 +72,8 @@ model Pemasukan {
 
   @@index([tanggal])
   @@index([uploadBatchId])
+  @@index([liniBisnis])
+  @@index([mataUang])
 }
 
 // ─── Pengeluaran ─────────────────────────────────────────
@@ -95,6 +97,7 @@ model Pengeluaran {
   @@index([tanggal])
   @@index([kategori])
   @@index([uploadBatchId])
+  @@index([mataUang])
 }
 
 // ─── Aset ─────────────────────────────────────────────────
@@ -210,5 +213,6 @@ model Liabilitas {
   @@index([status, sisa])
   @@index([jatuhTempo])
   @@index([uploadBatchId])
+  @@index([mataUang])
 }
 
