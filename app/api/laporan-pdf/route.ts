@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { calcNilaiBuku } from "@/lib/depresiasi";
-
+import { getExchangeRate } from "@/lib/exchangeRate";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     lte: new Date(year, month + 1, 0, 23, 59, 59, 999),
   };
 
-  const [pendapatanRows, bebanRows, allAset, activeLiabilitas] = await Promise.all([
+  const [pendapatanRows, bebanRows, allAset, activeLiabilitas, usdRate] = await Promise.all([
     prisma.pemasukan.groupBy({ by: ["liniBisnis"], _sum: { diterima: true }, _count: { id: true }, where: { tanggal: range }, orderBy: { _sum: { diterima: "desc" } } }),
     prisma.pengeluaran.groupBy({ by: ["kategori"], _sum: { nominal: true }, _count: { id: true }, where: { tanggal: range }, orderBy: { _sum: { nominal: "desc" } } }),
     prisma.aset.findMany({ select: { hargaBeli: true, nilaiResidu: true, umurEkonomisThn: true, tahunPembelian: true } }),
@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
       where: { tanggal: { lte: range.lte }, sisa: { gt: 0 } },
       orderBy: [{ kategori: "asc" }, { sisa: "desc" }],
     }),
+    getExchangeRate("USD", "IDR"),
   ]);
 
   const totalPendapatan = pendapatanRows.reduce((s, r) => s + Number(r._sum.diterima ?? 0), 0);
@@ -51,12 +52,13 @@ export async function GET(req: NextRequest) {
   const liabilitasKategoriMap = new Map<string, number>();
   for (const l of activeLiabilitas) {
     const kat = l.kategori || "Hutang Usaha";
-    const sisa = Number(l.sisa);
+    const rate = l.mataUang.toUpperCase() === "USD" ? usdRate : 1;
+    const sisa = Number(l.sisa) * rate;
     liabilitasKategoriMap.set(kat, (liabilitasKategoriMap.get(kat) || 0) + sisa);
   }
   const liabilitasKategoriRows = Array.from(liabilitasKategoriMap.entries()).map(([kategori, total]) => ({
     kategori,
-    total,
+    total: Math.round(total),
   }));
 
   const totalLiabilitas = liabilitasKategoriRows.reduce((s, l) => s + l.total, 0);

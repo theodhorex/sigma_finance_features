@@ -40,6 +40,13 @@ function formatDate(d: string | null) {
   });
 }
 
+function formatForeign(v: number, mataUang: string) {
+  if (mataUang.toUpperCase() === "USD") {
+    return `$ ${new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(v)}`;
+  }
+  return `${mataUang} ${new Intl.NumberFormat("id-ID").format(v)}`;
+}
+
 interface Row {
   id: string;
   tanggal: string;
@@ -50,6 +57,9 @@ interface Row {
   nominal: number;
   terbayar: number;
   sisa: number;
+  nominalIdr?: number;
+  terbayarIdr?: number;
+  sisaIdr?: number;
   mataUang: string;
   status: "LUNAS" | "SEBAGIAN" | "BELUM_LUNAS";
   catatan: string | null;
@@ -488,13 +498,40 @@ export default function DetailLiabilitasPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right font-mono font-medium text-gray-200">
-                        {formatRp(r.nominal)}
+                        {r.mataUang.toUpperCase() !== "IDR" ? (
+                          <div>
+                            <div>{formatForeign(r.nominal, r.mataUang)}</div>
+                            <div className="text-[10px] text-gray-500 font-normal">
+                              ≈ {formatRp(r.nominalIdr ?? r.nominal)}
+                            </div>
+                          </div>
+                        ) : (
+                          formatRp(r.nominal)
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right font-mono text-emerald-400">
-                        {formatRp(r.terbayar)}
+                        {r.mataUang.toUpperCase() !== "IDR" ? (
+                          <div>
+                            <div>{formatForeign(r.terbayar, r.mataUang)}</div>
+                            <div className="text-[10px] text-emerald-500/70 font-normal">
+                              ≈ {formatRp(r.terbayarIdr ?? r.terbayar)}
+                            </div>
+                          </div>
+                        ) : (
+                          formatRp(r.terbayar)
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right font-mono font-bold text-orange-400">
-                        {formatRp(r.sisa)}
+                        {r.mataUang.toUpperCase() !== "IDR" ? (
+                          <div>
+                            <div>{formatForeign(r.sisa, r.mataUang)}</div>
+                            <div className="text-[10px] text-orange-400/70 font-normal">
+                              ≈ {formatRp(r.sisaIdr ?? r.sisa)}
+                            </div>
+                          </div>
+                        ) : (
+                          formatRp(r.sisa)
+                        )}
                       </td>
                       <td className="px-4 py-3 text-center whitespace-nowrap">
                         <span

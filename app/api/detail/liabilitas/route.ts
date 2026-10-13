@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { LiabilitasStatus } from "@prisma/client";
+import { getExchangeRate } from "@/lib/exchangeRate";
 
 export async function GET(req: NextRequest) {
   try {
@@ -84,7 +85,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ suggestions: Array.from(names).slice(0, 8) });
     }
 
-    const [rows, total, agg, allKategori] = await Promise.all([
+    const [rows, total, allSummaryRows, allKategori, usdRate] = await Promise.all([
       prisma.liabilitas.findMany({
         where,
         orderBy: [{ jatuhTempo: "asc" }, { tanggal: "desc" }],
@@ -92,45 +93,63 @@ export async function GET(req: NextRequest) {
         take: limit,
       }),
       prisma.liabilitas.count({ where }),
-      prisma.liabilitas.aggregate({
+      prisma.liabilitas.findMany({
         where,
-        _sum: { nominal: true, terbayar: true, sisa: true },
+        select: { nominal: true, terbayar: true, sisa: true, mataUang: true },
       }),
       prisma.liabilitas.findMany({
         select: { kategori: true },
         distinct: ["kategori"],
         orderBy: { kategori: "asc" },
       }),
+      getExchangeRate("USD", "IDR"),
     ]);
 
-    const totalNominal = Number(agg._sum.nominal ?? 0);
-    const totalTerbayar = Number(agg._sum.terbayar ?? 0);
-    const totalSisa = Number(agg._sum.sisa ?? 0);
+    let totalNominal = 0;
+    let totalTerbayar = 0;
+    let totalSisa = 0;
+
+    for (const item of allSummaryRows) {
+      const rate = item.mataUang.toUpperCase() === "USD" ? usdRate : 1;
+      totalNominal += Number(item.nominal) * rate;
+      totalTerbayar += Number(item.terbayar) * rate;
+      totalSisa += Number(item.sisa) * rate;
+    }
 
     return NextResponse.json({
-      data: rows.map((r) => ({
-        id: r.id,
-        tanggal: r.tanggal.toISOString(),
-        nama: r.nama,
-        kategori: r.kategori,
-        pihakPemberi: r.pihakPemberi,
-        jatuhTempo: r.jatuhTempo ? r.jatuhTempo.toISOString() : null,
-        nominal: Number(r.nominal),
-        terbayar: Number(r.terbayar),
-        sisa: Number(r.sisa),
-        mataUang: r.mataUang,
-        status: r.status,
-        catatan: r.catatan,
-      })),
+      data: rows.map((r) => {
+        const rate = r.mataUang.toUpperCase() === "USD" ? usdRate : 1;
+        const nominal = Number(r.nominal);
+        const terbayar = Number(r.terbayar);
+        const sisa = Number(r.sisa);
+        return {
+          id: r.id,
+          tanggal: r.tanggal.toISOString(),
+          nama: r.nama,
+          kategori: r.kategori,
+          pihakPemberi: r.pihakPemberi,
+          jatuhTempo: r.jatuhTempo ? r.jatuhTempo.toISOString() : null,
+          nominal,
+          terbayar,
+          sisa,
+          nominalIdr: Math.round(nominal * rate),
+          terbayarIdr: Math.round(terbayar * rate),
+          sisaIdr: Math.round(sisa * rate),
+          mataUang: r.mataUang,
+          status: r.status,
+          catatan: r.catatan,
+        };
+      }),
       meta: {
         mode,
         total,
         page,
         limit,
         totalPages: Math.max(1, Math.ceil(total / limit)),
-        totalNominal,
-        totalTerbayar,
-        totalSisa,
+        totalNominal: Math.round(totalNominal),
+        totalTerbayar: Math.round(totalTerbayar),
+        totalSisa: Math.round(totalSisa),
+        usdRate,
       },
       options: {
         kategori: allKategori.map((k) => k.kategori),
