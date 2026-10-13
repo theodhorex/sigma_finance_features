@@ -1,8 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { Moon, Bell, LogOut, Loader2, User } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { Moon, Bell, User } from "lucide-react";
 
 interface HeaderProps {
   title: string;
@@ -10,23 +8,6 @@ interface HeaderProps {
 }
 
 export default function AppHeader({ title, description }: HeaderProps) {
-  const router = useRouter();
-  const [loggingOut, setLoggingOut] = useState(false);
-
-  async function handleLogout() {
-    if (loggingOut) return;
-    setLoggingOut(true);
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-      router.push("/login");
-      router.refresh();
-    } catch {
-      window.location.href = "/login";
-    } finally {
-      setLoggingOut(false);
-    }
-  }
-
   return (
     <header className="h-20 flex items-center justify-between px-8 bg-[#111823] border-b border-[#1e293b] shrink-0">
       <div>
@@ -60,20 +41,6 @@ export default function AppHeader({ title, description }: HeaderProps) {
             <div className="text-[10px] text-gray-400 font-medium">INTERNAL</div>
           </div>
         </div>
-
-        <button
-          onClick={handleLogout}
-          disabled={loggingOut}
-          title="Keluar dari sistem"
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-[#1a222f] hover:bg-rose-500/10 border border-[#1e293b] hover:border-rose-500/30 text-gray-400 hover:text-rose-400 text-xs font-medium rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-        >
-          {loggingOut ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <LogOut className="w-3.5 h-3.5" />
-          )}
-          <span className="hidden sm:inline">Logout</span>
-        </button>
       </div>
     </header>
   );
