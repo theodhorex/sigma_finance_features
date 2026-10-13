@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
     const [rows, total, allSummaryRows, allKategori, usdRate] = await Promise.all([
       prisma.liabilitas.findMany({
         where,
-        orderBy: [{ jatuhTempo: "asc" }, { tanggal: "desc" }],
+        orderBy: [{ jatuhTempo: { sort: "asc", nulls: "last" } }, { tanggal: "desc" }],
         skip,
         take: limit,
       }),

@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
 
     const rows = await prisma.liabilitas.findMany({
       where,
-      orderBy: [{ jatuhTempo: "asc" }, { tanggal: "desc" }],
+      orderBy: [{ jatuhTempo: { sort: "asc", nulls: "last" } }, { tanggal: "desc" }],
     });
 
     const excelData = rows.map((r, idx) => {

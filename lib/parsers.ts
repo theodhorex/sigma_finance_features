@@ -107,7 +107,7 @@ function parseExcelDate(value: unknown): Date {
 function parseExcelDateSerial(value: unknown): Date {
   if (typeof value === "number") {
     const info = XLSX.SSF.parse_date_code(value);
-    if (info) return new Date(info.y, info.m - 1, info.d);
+    if (info) return new Date(Date.UTC(info.y, info.m - 1, info.d));
   }
   return parseExcelDate(value);
 }

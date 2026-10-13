@@ -468,10 +468,18 @@ export default function DetailLiabilitasPage() {
                     BELUM_LUNAS: "bg-rose-500/10 text-rose-400 border-rose-500/20",
                   };
 
+                  const isOverdue = Boolean(
+                    r.jatuhTempo && new Date(r.jatuhTempo) < new Date() && r.status !== "LUNAS"
+                  );
+
                   return (
                     <tr
                       key={r.id}
-                      className="hover:bg-[#1a222f] transition-colors text-gray-300"
+                      className={`transition-colors text-gray-300 ${
+                        isOverdue
+                          ? "bg-rose-500/5 hover:bg-rose-500/10 border-l-2 border-rose-500"
+                          : "hover:bg-[#1a222f]"
+                      }`}
                     >
                       <td className="px-5 py-3 whitespace-nowrap text-gray-400">
                         {formatDate(r.tanggal)}
@@ -489,10 +497,25 @@ export default function DetailLiabilitasPage() {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {r.jatuhTempo ? (
-                          <span className="flex items-center gap-1 text-gray-400">
-                            <Clock className="w-3 h-3 text-gray-500" />
-                            {formatDate(r.jatuhTempo)}
-                          </span>
+                          <div>
+                            <span
+                              className={`flex items-center gap-1.5 ${
+                                isOverdue ? "text-rose-400 font-medium" : "text-gray-400"
+                              }`}
+                            >
+                              {isOverdue ? (
+                                <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                              ) : (
+                                <Clock className="w-3.5 h-3.5 text-gray-500 shrink-0" />
+                              )}
+                              {formatDate(r.jatuhTempo)}
+                            </span>
+                            {isOverdue && (
+                              <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                                Jatuh Tempo Lewat
+                              </span>
+                            )}
+                          </div>
                         ) : (
                           "—"
                         )}
