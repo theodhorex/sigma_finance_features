@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { X, Loader2, Sparkles, AlertCircle, CheckCircle2, Calculator } from "lucide-react";
+import { hitungDepresiasiAset } from "@/lib/depresiasi";
 
 export interface AsetRowData {
   id: string;
@@ -98,27 +99,14 @@ export default function EditAsetModal({
   const numResidu = nilaiResidu !== "" ? Number(nilaiResidu) : null;
   const canSimulate = Boolean(tahunPembelian && numUmur && numUmur > 0 && numResidu !== null);
 
-  let simulasiBulanan = 0;
-  let simulasiAkumulasi = 0;
-  let simulasiNilaiBuku = hargaBeli;
-  let bulanTerpakai = 0;
+  const simulasi = canSimulate && numUmur && numResidu !== null
+    ? hitungDepresiasiAset(hargaBeli, numResidu, numUmur, tahunPembelian)
+    : null;
 
-  if (canSimulate && numUmur && numResidu !== null) {
-    const dasar = Math.max(0, hargaBeli - numResidu);
-    const totalBulan = numUmur * 12;
-    simulasiBulanan = Math.round(dasar / totalBulan);
-
-    const tglBeli = new Date(tahunPembelian);
-    const now = new Date();
-    const selisihBulan =
-      (now.getFullYear() - tglBeli.getFullYear()) * 12 +
-      (now.getMonth() - tglBeli.getMonth()) +
-      1; // bulan pembelian dihitung penuh
-    bulanTerpakai = Math.max(0, selisihBulan);
-    const bulanDisusutkan = Math.min(bulanTerpakai, totalBulan);
-    simulasiAkumulasi = Math.min(dasar, simulasiBulanan * bulanDisusutkan);
-    simulasiNilaiBuku = Math.max(numResidu, hargaBeli - simulasiAkumulasi);
-  }
+  const simulasiBulanan = simulasi?.depresiasiBulanan ? Math.round(simulasi.depresiasiBulanan) : 0;
+  const simulasiAkumulasi = simulasi?.akumulasiDepresiasi ? Math.round(simulasi.akumulasiDepresiasi) : 0;
+  const simulasiNilaiBuku = simulasi?.nilaiBuku ? Math.round(simulasi.nilaiBuku) : hargaBeli;
+  const bulanTerpakai = simulasi?.bulanTerpakai ?? 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

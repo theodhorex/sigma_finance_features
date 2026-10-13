@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Search, X, Loader2 } from "lucide-react";
 
 interface Props {
@@ -28,6 +28,8 @@ export default function SearchBar({
   const [loading,     setLoading]     = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const extraParamsKey = useMemo(() => JSON.stringify(extraParams), [extraParams]);
 
   // Sync eksternal value → input
   useEffect(() => { setInputVal(value); }, [value]);
@@ -57,7 +59,7 @@ export default function SearchBar({
     } finally {
       setLoading(false);
     }
-  }, [suggestUrl, JSON.stringify(extraParams)]);
+  }, [suggestUrl, extraParamsKey]);
 
   function handleInput(v: string) {
     setInputVal(v);

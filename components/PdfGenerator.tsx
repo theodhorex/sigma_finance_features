@@ -34,6 +34,16 @@ function rp(val: number) {
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(val);
 }
 
+function escapeHtml(str: string | null | undefined): string {
+  if (!str) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 function formatGeneratedDate(isoString: string) {
   const d = new Date(isoString);
   const datePart = d.toLocaleDateString("id-ID", {
@@ -55,20 +65,20 @@ function generatePDFHtml(data: LaporanPdfData): string {
 
   const liabilitasRows = neraca.liabilitas && neraca.liabilitas.length > 0
     ? neraca.liabilitas.map(l => `
-      <tr><td>${l.kategori}</td><td class="amount">${rp(l.total)}</td></tr>`).join("")
+      <tr><td>${escapeHtml(l.kategori)}</td><td class="amount">${rp(l.total)}</td></tr>`).join("")
     : '<tr><td colspan="2" style="color:#999;font-style:italic">Tidak ada liabilitas aktif</td></tr>';
 
   const pendapatanRows = labaRugi.pendapatan.map(r => `
-    <tr><td>${r.label}</td><td class="amount">${rp(r.total)}</td></tr>`).join("");
+    <tr><td>${escapeHtml(r.label)}</td><td class="amount">${rp(r.total)}</td></tr>`).join("");
 
   const bebanRows = labaRugi.beban.map(r => `
-    <tr><td>${r.label}</td><td class="amount">${rp(r.total)}</td></tr>`).join("");
+    <tr><td>${escapeHtml(r.label)}</td><td class="amount">${rp(r.total)}</td></tr>`).join("");
 
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8"/>
-<title>Laporan Keuangan - ${period.label}</title>
+<title>Laporan Keuangan - ${escapeHtml(period.label)}</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11pt; color: #111; background: #fff; padding: 32px 40px; }
@@ -98,8 +108,8 @@ function generatePDFHtml(data: LaporanPdfData): string {
 <div class="header">
   <h1>SIGMA ICHIBOT</h1>
   <h2>Laporan Keuangan</h2>
-  <div class="period">Periode: ${period.label}</div>
-  <div class="generated-at">Tanggal Generate: ${tglGenerate}</div>
+  <div class="period">Periode: ${escapeHtml(period.label)}</div>
+  <div class="generated-at">Tanggal Generate: ${escapeHtml(tglGenerate)}</div>
 </div>
 
 <div class="two-col">
@@ -176,7 +186,7 @@ function generatePDFHtml(data: LaporanPdfData): string {
 </div>
 
 <div style="margin-top: 32px; text-align: right; font-size: 8.5pt; color: #888; border-top: 1px dashed #ddd; padding-top: 8px;">
-  Laporan ini digenerate secara otomatis oleh SIGMA ICHIBOT pada ${tglGenerate}
+  Laporan ini digenerate secara otomatis oleh SIGMA ICHIBOT pada ${escapeHtml(tglGenerate)}
 </div>
 
 <script>
