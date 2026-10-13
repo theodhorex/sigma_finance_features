@@ -80,7 +80,7 @@ export default async function DashboardPage() {
         orderBy: { createdAt: "desc" },
         take: 8,
         include: {
-          _count: { select: { pemasukan: true, pengeluaran: true, aset: true, pindahAkun: true } },
+          _count: { select: { pemasukan: true, pengeluaran: true, aset: true, pindahAkun: true, liabilitas: true } },
         },
       }),
     ]);
@@ -279,6 +279,9 @@ export default async function DashboardPage() {
                     <th className="text-center px-3 py-3 font-medium">
                       <span className="text-amber-400">Pindah Akun</span>
                     </th>
+                    <th className="text-center px-3 py-3 font-medium">
+                      <span className="text-orange-400">Liabilitas</span>
+                    </th>
                     <th className="text-center px-3 py-3 text-gray-500 font-medium">Status</th>
                     <th className="text-right px-5 py-3 text-gray-500 font-medium">Waktu</th>
                   </tr>
@@ -316,6 +319,13 @@ export default async function DashboardPage() {
                       <td className="px-3 py-3 text-center">
                         {b._count.pindahAkun > 0 ? (
                           <span className="text-amber-400 font-medium">{b._count.pindahAkun} baris</span>
+                        ) : (
+                          <span className="text-gray-700">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-center">
+                        {b._count.liabilitas > 0 ? (
+                          <span className="text-orange-400 font-medium">{b._count.liabilitas} baris</span>
                         ) : (
                           <span className="text-gray-700">—</span>
                         )}

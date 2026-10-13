@@ -6,19 +6,23 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
-  Factory,
-  Box,
-  Folder,
-  Users,
-  ChevronDown,
   FileUp,
-  Tag,
+  TrendingUp,
+  TrendingDown,
+  Boxes,
+  Landmark,
   ArrowLeftRight,
+  Tag,
+  ChevronDown,
 } from "lucide-react";
 
 const navItems: { name: string; href: string; icon: React.ElementType; hasChildren?: boolean }[] = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   { name: "Pencatatan", href: "/pencatatan", icon: FileUp },
+  { name: "Pemasukan", href: "/detail/pemasukan", icon: TrendingUp },
+  { name: "Pengeluaran", href: "/detail/pengeluaran", icon: TrendingDown },
+  { name: "Aset", href: "/detail/aset", icon: Boxes },
+  { name: "Liabilitas", href: "/detail/liabilitas", icon: Landmark },
   { name: "Pindah Akun", href: "/detail/pindah-akun", icon: ArrowLeftRight },
   { name: "Rules Kategori", href: "/rules", icon: Tag },
 ];
