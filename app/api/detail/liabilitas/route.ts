@@ -164,3 +164,88 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { id, bayarNominal, tanggalBayar, catatan } = body;
+
+    if (!id || typeof id !== "string") {
+      return NextResponse.json({ error: "ID liabilitas wajib diisi." }, { status: 400 });
+    }
+
+    const amount = Number(bayarNominal);
+    if (isNaN(amount) || amount <= 0) {
+      return NextResponse.json(
+        { error: "Nominal pembayaran harus berupa angka positif lebih dari 0." },
+        { status: 400 }
+      );
+    }
+
+    const liabilitas = await prisma.liabilitas.findUnique({ where: { id } });
+    if (!liabilitas) {
+      return NextResponse.json({ error: "Data liabilitas tidak ditemukan." }, { status: 404 });
+    }
+
+    const currentSisa = Number(liabilitas.sisa);
+    if (amount > currentSisa + 0.0001) {
+      return NextResponse.json(
+        {
+          error: `Nominal pembayaran (${amount.toLocaleString()}) melebihi sisa hutang saat ini (${currentSisa.toLocaleString()}).`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const currentTerbayar = Number(liabilitas.terbayar);
+    const newTerbayar = currentTerbayar + amount;
+    const newSisa = Math.max(0, currentSisa - amount);
+    const newStatus = newSisa <= 0 ? LiabilitasStatus.LUNAS : LiabilitasStatus.SEBAGIAN;
+
+    const payDate = tanggalBayar ? new Date(tanggalBayar) : new Date();
+    const dayStr = String(payDate.getDate()).padStart(2, "0");
+    const monthStr = String(payDate.getMonth() + 1).padStart(2, "0");
+    const yearStr = payDate.getFullYear();
+    const payDateFormatted = `${dayStr}/${monthStr}/${yearStr}`;
+
+    const formattedAmount =
+      liabilitas.mataUang.toUpperCase() === "USD"
+        ? `$ ${amount.toLocaleString("en-US")}`
+        : `Rp ${amount.toLocaleString("id-ID")}`;
+
+    const logEntry = `[Bayar ${formattedAmount} tgl ${payDateFormatted}${
+      catatan && catatan.trim() ? `: ${catatan.trim()}` : ""
+    }]`;
+
+    const existingCatatan = liabilitas.catatan ? liabilitas.catatan.trim() : "";
+    const newCatatan = existingCatatan ? `${existingCatatan} ${logEntry}` : logEntry;
+
+    const updated = await prisma.liabilitas.update({
+      where: { id },
+      data: {
+        terbayar: newTerbayar,
+        sisa: newSisa,
+        status: newStatus,
+        catatan: newCatatan,
+      },
+    });
+
+    return NextResponse.json({
+      message: "Pembayaran hutang berhasil dicatat.",
+      data: {
+        id: updated.id,
+        nama: updated.nama,
+        terbayar: Number(updated.terbayar),
+        sisa: Number(updated.sisa),
+        status: updated.status,
+        catatan: updated.catatan,
+      },
+    });
+  } catch (error) {
+    console.error("Error processing liabilitas payment:", error);
+    return NextResponse.json(
+      { error: "Gagal memproses pembayaran: " + (error instanceof Error ? error.message : "Internal error") },
+      { status: 500 }
+    );
+  }
+}

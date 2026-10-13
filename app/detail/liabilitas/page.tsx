@@ -3,6 +3,7 @@
 import AppShell from "@/components/AppShell";
 import Link from "next/link";
 import SearchBar from "@/components/SearchBar";
+import BayarLiabilitasModal from "@/components/BayarLiabilitasModal";
 import { useState, useEffect, useCallback } from "react";
 import {
   ChevronDown,
@@ -15,6 +16,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  CreditCard,
 } from "lucide-react";
 
 const MONTHS = [
@@ -135,6 +137,11 @@ export default function DetailLiabilitasPage() {
   const [options, setOptions] = useState<Options>({ kategori: [], status: [] });
   const [loading, setLoading] = useState(true);
 
+  // Modal bayar & notification toast
+  const [selectedLiabilitas, setSelectedLiabilitas] = useState<Row | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
   const fetchData = useCallback(async () => {
     try {
       const params = new URLSearchParams({
@@ -241,6 +248,19 @@ export default function DetailLiabilitasPage() {
       >
         <ChevronLeft className="w-4 h-4" /> Kembali ke Dashboard
       </Link>
+
+      {/* ── Toast Notification ─────────────────────────── */}
+      {toastMsg && (
+        <div className="mb-6 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs flex items-center justify-between animate-in fade-in">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="font-medium">{toastMsg}</span>
+          </div>
+          <button onClick={() => setToastMsg(null)} className="text-gray-400 hover:text-white p-1">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* ── Summary Cards ─────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
@@ -457,6 +477,7 @@ export default function DetailLiabilitasPage() {
                   <th className="text-right px-4 py-3.5 font-medium">Terbayar</th>
                   <th className="text-right px-4 py-3.5 font-medium text-orange-400">Sisa Hutang</th>
                   <th className="text-center px-4 py-3.5 font-medium">Status</th>
+                  <th className="text-center px-4 py-3.5 font-medium">Aksi</th>
                   <th className="text-left px-5 py-3.5 font-medium">Catatan</th>
                 </tr>
               </thead>
@@ -565,6 +586,26 @@ export default function DetailLiabilitasPage() {
                           {r.status.replace("_", " ")}
                         </span>
                       </td>
+                      <td className="px-4 py-3 text-center whitespace-nowrap">
+                        {r.status !== "LUNAS" ? (
+                          <button
+                            onClick={() => {
+                              setSelectedLiabilitas(r);
+                              setModalOpen(true);
+                            }}
+                            className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-orange-500/15 hover:bg-orange-500/25 text-orange-400 border border-orange-500/30 transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                            title="Catat cicilan atau pelunasan hutang"
+                          >
+                            <CreditCard className="w-3 h-3" />
+                            Bayar
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-emerald-400 font-medium inline-flex items-center gap-1 opacity-70">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Lunas
+                          </span>
+                        )}
+                      </td>
                       <td className="px-5 py-3 text-gray-500 max-w-[220px] truncate">
                         {r.catatan || "—"}
                       </td>
@@ -610,6 +651,23 @@ export default function DetailLiabilitasPage() {
           </div>
         )}
       </div>
+
+      {/* ── Modal Bayar Liabilitas ─────────────────────── */}
+      <BayarLiabilitasModal
+        isOpen={modalOpen}
+        onClose={() => {
+          setModalOpen(false);
+          setSelectedLiabilitas(null);
+        }}
+        liabilitas={selectedLiabilitas}
+        onSuccess={() => {
+          setModalOpen(false);
+          setSelectedLiabilitas(null);
+          fetchData();
+          setToastMsg("Pembayaran hutang berhasil dicatat!");
+          setTimeout(() => setToastMsg(null), 4000);
+        }}
+      />
     </AppShell>
   );
 }
