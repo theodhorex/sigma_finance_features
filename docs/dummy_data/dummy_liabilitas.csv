@@ -1,0 +1,13 @@
+﻿Tanggal,Nama,Kategori,Pihak Pemberi,Jatuh Tempo,Nominal,Terbayar,Sisa,Mata Uang,Status,Catatan
+10/01/2026,Hutang Pembelian Komponen SMT & IC STM32,Hutang Usaha,PT Sentra Komponen Elektronika,10/03/2026,25000000,25000000,0,IDR,LUNAS,Faktur INV-2026-001 lunas via Transfer BCA
+05/02/2026,Pengadaan Bare PCB 4-Layer Ichibot Ultimate,Hutang Usaha,JLCPCB / Fast Turn PCB Ltd,20/04/2026,18500000,10000000,8500000,IDR,SEBAGIAN,"Termin 1 dibayar 10jt, termin 2 saat barang lolos QC"
+12/03/2026,Hutang Filament 3D Print & Resin Engineering,Hutang Usaha,CV Indo 3D Filament,25/04/2026,7200000,0,7200000,IDR,BELUM_LUNAS,Pengadaan bahan casing robot maze solver
+20/04/2026,Pengadaan Baterai LiPo 3S 2200mAh,Hutang Usaha,Toko Baterai Mandiri,30/05/2026,12000000,6000000,6000000,IDR,SEBAGIAN,Termin 50% DP sudah ditransfer
+15/05/2026,Hutang Kemasan & Box Packaging Store,Hutang Usaha,Percetakan Prima Jaya,15/06/2026,5500000,5500000,0,IDR,LUNAS,Box kardus kemasan kit robot Ichibot
+01/06/2026,Hutang Sewa Server Cloud AWS & Domain,Hutang Operasional,Amazon Web Services,15/06/2026,3800000,0,3800000,IDR,BELUM_LUNAS,Tagihan infrastruktur server & database Juni 2026
+05/07/2026,Hutang Tagihan Listrik & Internet Workshop,Hutang Operasional,PLN & Indihome Bisnis,20/07/2026,4250000,4250000,0,IDR,LUNAS,Operasional kantor & lab riset Juli 2026
+18/08/2026,Jasa Vendor Machining CNC Alumunium,Hutang Operasional,Bengkel Presisi Jaya,18/09/2026,14000000,7000000,7000000,IDR,SEBAGIAN,Pengerjaan sasis robot industri tahap 1
+15/01/2026,Kredit Usaha Rakyat (KUR) Pengembangan Lab,Hutang Bank,Bank Mandiri,15/01/2028,100000000,35000000,65000000,IDR,SEBAGIAN,"Cicilan modal kerja tenor 24 bulan (Pokok 4,16jt/bln)"
+10/06/2026,Pinjaman Investasi Mesin Pick & Place,Hutang Bank,Bank BCA,10/06/2029,150000000,20000000,130000000,IDR,SEBAGIAN,Kredit investasi mesin otomatisasi produksi
+10/09/2026,PPh 21 & PPh 23 Masa Pajak Terutang,Hutang Pajak,Kantor Pelayanan Pajak (KPP),15/10/2026,6450000,0,6450000,IDR,BELUM_LUNAS,Pajak gaji teknisi dan vendor konsultan
+25/09/2026,Hutang Garansi & Retur Pelanggan Tokopedia,Lainnya,Ichibot Store Official,10/10/2026,2100000,2100000,0,IDR,LUNAS,Pengembalian dana klaim modul motor driver
