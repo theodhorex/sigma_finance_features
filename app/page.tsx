@@ -14,6 +14,7 @@ import FinancialReport from "@/components/FinancialReport";
 import FinancialChart from "@/components/FinancialChart";
 import PdfGenerator from "@/components/PdfGenerator";
 import { calcNilaiBuku } from "@/lib/depresiasi";
+import { getExchangeRate } from "@/lib/exchangeRate";
 
 // ─── Helpers ─────────────────────────────────────────────
 
@@ -48,9 +49,10 @@ export default async function DashboardPage() {
   const range = { gte: startOfMonth, lte: endOfMonth };
 
   // ── Fetch semua data secara paralel ───────────────────
-  const [pemasukanAgg, pengeluaranAgg, allAset, topKategori, recentBatches] =
+  const [pemasukanByMataUang, pengeluaranAgg, allAset, topKategori, recentBatches, usdRate] =
     await Promise.all([
-      prisma.pemasukan.aggregate({
+      prisma.pemasukan.groupBy({
+        by: ["mataUang"],
         _sum: { diterima: true },
         _count: { id: true },
         where: { tanggal: range },
@@ -83,9 +85,15 @@ export default async function DashboardPage() {
           _count: { select: { pemasukan: true, pengeluaran: true, aset: true, pindahAkun: true, liabilitas: true } },
         },
       }),
+      getExchangeRate("USD", "IDR"),
     ]);
 
-  const totalPemasukan = Number(pemasukanAgg._sum.diterima ?? 0);
+  const totalPemasukan = pemasukanByMataUang.reduce((sum, r) => {
+    const rate = r.mataUang.toUpperCase() === "USD" ? usdRate : 1;
+    return sum + Number(r._sum.diterima ?? 0) * rate;
+  }, 0);
+  const totalPemasukanCount = pemasukanByMataUang.reduce((sum, r) => sum + r._count.id, 0);
+
   const totalPengeluaran = Number(pengeluaranAgg._sum.nominal ?? 0);
   const net = totalPemasukan - totalPengeluaran;
 
@@ -107,7 +115,7 @@ export default async function DashboardPage() {
       label: "Total Pemasukan",
       sublabel: `${monthName(month)} ${year}`,
       value: formatRp(totalPemasukan),
-      count: `${pemasukanAgg._count.id} transaksi`,
+      count: `${totalPemasukanCount} transaksi`,
       icon: TrendingUp,
       color: "text-emerald-400",
       bg: "bg-emerald-400/10",
