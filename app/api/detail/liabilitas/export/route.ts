@@ -6,10 +6,13 @@ import { LiabilitasStatus } from "@prisma/client";
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const year = searchParams.get("year") ? parseInt(searchParams.get("year")!, 10) : null;
+    const mode = (searchParams.get("mode") || "OUTSTANDING").toUpperCase();
+    const yearParam = searchParams.get("year");
+    const monthParam = searchParams.get("month");
+    const year = yearParam !== null && yearParam !== "" ? parseInt(yearParam, 10) : null;
     const month =
-      searchParams.get("month") !== null && searchParams.get("month") !== ""
-        ? parseInt(searchParams.get("month")!, 10)
+      monthParam !== null && monthParam !== "" && monthParam !== "ALL"
+        ? parseInt(monthParam, 10)
         : null;
     const kategori = searchParams.get("kategori") || null;
     const statusParam = searchParams.get("status") || null;
@@ -17,23 +20,38 @@ export async function GET(req: NextRequest) {
 
     const where: Record<string, unknown> = {};
 
-    if (year !== null) {
-      if (month !== null) {
-        where.tanggal = {
-          gte: new Date(year, month, 1),
-          lte: new Date(year, month + 1, 0, 23, 59, 59, 999),
-        };
-      } else {
-        where.tanggal = {
-          gte: new Date(year, 0, 1),
-          lte: new Date(year, 11, 31, 23, 59, 59, 999),
-        };
+    if (mode === "ORIGINATION") {
+      if (year !== null) {
+        if (month !== null) {
+          where.tanggal = {
+            gte: new Date(year, month, 1),
+            lte: new Date(year, month + 1, 0, 23, 59, 59, 999),
+          };
+        } else {
+          where.tanggal = {
+            gte: new Date(year, 0, 1),
+            lte: new Date(year, 11, 31, 23, 59, 59, 999),
+          };
+        }
+      }
+    } else {
+      // OUTSTANDING mode (default) - Hutang aktif bersaldo sisa per akhir periode
+      where.sisa = { gt: 0 };
+      if (year !== null) {
+        const targetDate =
+          month !== null
+            ? new Date(year, month + 1, 0, 23, 59, 59, 999)
+            : new Date(year, 11, 31, 23, 59, 59, 999);
+        where.tanggal = { lte: targetDate };
       }
     }
 
     if (kategori) where.kategori = kategori;
     if (statusParam && Object.values(LiabilitasStatus).includes(statusParam as LiabilitasStatus)) {
       where.status = statusParam as LiabilitasStatus;
+      if (statusParam === LiabilitasStatus.LUNAS && mode === "OUTSTANDING") {
+        delete where.sisa;
+      }
     }
 
     if (q) {
@@ -93,10 +111,11 @@ export async function GET(req: NextRequest) {
     XLSX.utils.book_append_sheet(wb, ws, "Liabilitas");
     const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
 
+    const monthLabel = month !== null ? String(month + 1).padStart(2, "0") : "Semua";
     return new NextResponse(buffer, {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="Liabilitas_${year || "Semua"}_${month !== null ? month + 1 : "Semua"}.xlsx"`,
+        "Content-Disposition": `attachment; filename="Liabilitas_${mode}_${year || "Semua"}_${monthLabel}.xlsx"`,
       },
     });
   } catch (error) {

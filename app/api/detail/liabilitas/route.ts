@@ -10,10 +10,13 @@ export async function GET(req: NextRequest) {
     const limit = Math.max(1, parseInt(searchParams.get("limit") ?? "25", 10));
     const skip = (page - 1) * limit;
 
-    const year = searchParams.get("year") ? parseInt(searchParams.get("year")!, 10) : null;
+    const mode = (searchParams.get("mode") || "OUTSTANDING").toUpperCase();
+    const yearParam = searchParams.get("year");
+    const monthParam = searchParams.get("month");
+    const year = yearParam !== null && yearParam !== "" ? parseInt(yearParam, 10) : null;
     const month =
-      searchParams.get("month") !== null && searchParams.get("month") !== ""
-        ? parseInt(searchParams.get("month")!, 10)
+      monthParam !== null && monthParam !== "" && monthParam !== "ALL"
+        ? parseInt(monthParam, 10)
         : null;
 
     const kategori = searchParams.get("kategori") || null;
@@ -23,23 +26,38 @@ export async function GET(req: NextRequest) {
 
     const where: Record<string, unknown> = {};
 
-    if (year !== null) {
-      if (month !== null) {
-        where.tanggal = {
-          gte: new Date(year, month, 1),
-          lte: new Date(year, month + 1, 0, 23, 59, 59, 999),
-        };
-      } else {
-        where.tanggal = {
-          gte: new Date(year, 0, 1),
-          lte: new Date(year, 11, 31, 23, 59, 59, 999),
-        };
+    if (mode === "ORIGINATION") {
+      if (year !== null) {
+        if (month !== null) {
+          where.tanggal = {
+            gte: new Date(year, month, 1),
+            lte: new Date(year, month + 1, 0, 23, 59, 59, 999),
+          };
+        } else {
+          where.tanggal = {
+            gte: new Date(year, 0, 1),
+            lte: new Date(year, 11, 31, 23, 59, 59, 999),
+          };
+        }
+      }
+    } else {
+      // OUTSTANDING mode (default) - Semua hutang aktif per akhir periode
+      where.sisa = { gt: 0 };
+      if (year !== null) {
+        const targetDate =
+          month !== null
+            ? new Date(year, month + 1, 0, 23, 59, 59, 999)
+            : new Date(year, 11, 31, 23, 59, 59, 999);
+        where.tanggal = { lte: targetDate };
       }
     }
 
     if (kategori) where.kategori = kategori;
     if (statusParam && Object.values(LiabilitasStatus).includes(statusParam as LiabilitasStatus)) {
       where.status = statusParam as LiabilitasStatus;
+      if (statusParam === LiabilitasStatus.LUNAS && mode === "OUTSTANDING") {
+        delete where.sisa;
+      }
     }
 
     if (q) {
@@ -105,6 +123,7 @@ export async function GET(req: NextRequest) {
         catatan: r.catatan,
       })),
       meta: {
+        mode,
         total,
         page,
         limit,

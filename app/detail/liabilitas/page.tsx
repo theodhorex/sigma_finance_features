@@ -111,8 +111,9 @@ function FilterSelect({
 
 export default function DetailLiabilitasPage() {
   const now = new Date();
+  const [mode, setMode] = useState<"OUTSTANDING" | "ORIGINATION">("OUTSTANDING");
   const [year, setYear] = useState<number>(now.getFullYear());
-  const [month, setMonth] = useState<number>(now.getMonth());
+  const [month, setMonth] = useState<number | null>(now.getMonth());
   const [page, setPage] = useState(1);
   const [kategori, setKategori] = useState("");
   const [status, setStatus] = useState("");
@@ -127,11 +128,12 @@ export default function DetailLiabilitasPage() {
   const fetchData = useCallback(async () => {
     try {
       const params = new URLSearchParams({
+        mode,
         year: String(year),
-        month: String(month),
         page: String(page),
         limit: "25",
       });
+      if (month !== null) params.set("month", String(month));
       if (kategori) params.set("kategori", kategori);
       if (status) params.set("status", status);
       if (search) params.set("q", search);
@@ -148,11 +150,17 @@ export default function DetailLiabilitasPage() {
     } finally {
       setLoading(false);
     }
-  }, [year, month, page, kategori, status, search]);
+  }, [mode, year, month, page, kategori, status, search]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const handleModeChange = (newMode: "OUTSTANDING" | "ORIGINATION") => {
+    setLoading(true);
+    setMode(newMode);
+    setPage(1);
+  };
 
   const handleYearChange = (y: number) => {
     setLoading(true);
@@ -160,7 +168,7 @@ export default function DetailLiabilitasPage() {
     setPage(1);
   };
 
-  const handleMonthChange = (m: number) => {
+  const handleMonthChange = (m: number | null) => {
     setLoading(true);
     setMonth(m);
     setPage(1);
@@ -188,9 +196,10 @@ export default function DetailLiabilitasPage() {
     setExporting(true);
     try {
       const params = new URLSearchParams({
+        mode,
         year: String(year),
-        month: String(month),
       });
+      if (month !== null) params.set("month", String(month));
       if (kategori) params.set("kategori", kategori);
       if (status) params.set("status", status);
       if (search) params.set("q", search);
@@ -198,7 +207,8 @@ export default function DetailLiabilitasPage() {
       const url = `/api/detail/liabilitas/export?${params.toString()}`;
       const a = document.createElement("a");
       a.href = url;
-      a.download = `Liabilitas_${year}_${month + 1}.xlsx`;
+      const mLabel = month !== null ? String(month + 1).padStart(2, "0") : "Semua";
+      a.download = `Liabilitas_${mode}_${year}_${mLabel}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -269,15 +279,59 @@ export default function DetailLiabilitasPage() {
         </div>
       </div>
 
+      {/* ── Mode Toggle Tabs ───────────────────────────── */}
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+        <div className="inline-flex p-1 bg-[#111823] border border-[#1e293b] rounded-xl">
+          <button
+            onClick={() => handleModeChange("OUTSTANDING")}
+            className={`px-4 py-2 text-xs font-medium rounded-lg transition-all flex items-center gap-2 ${
+              mode === "OUTSTANDING"
+                ? "bg-orange-500/20 text-orange-400 border border-orange-500/30 shadow-sm"
+                : "text-gray-400 hover:text-gray-200"
+            }`}
+          >
+            <span className="w-2 h-2 rounded-full bg-orange-400" />
+            Kewajiban Berjalan (Outstanding)
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#1e293b] text-gray-400">
+              Neraca
+            </span>
+          </button>
+          <button
+            onClick={() => handleModeChange("ORIGINATION")}
+            className={`px-4 py-2 text-xs font-medium rounded-lg transition-all flex items-center gap-2 ${
+              mode === "ORIGINATION"
+                ? "bg-blue-500/20 text-blue-400 border border-blue-500/30 shadow-sm"
+                : "text-gray-400 hover:text-gray-200"
+            }`}
+          >
+            <span className="w-2 h-2 rounded-full bg-blue-400" />
+            Pencatatan Baru (Periode Ini)
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#1e293b] text-gray-400">
+              Transaksi
+            </span>
+          </button>
+        </div>
+
+        <p className="text-xs text-gray-400">
+          {mode === "OUTSTANDING"
+            ? "Menampilkan seluruh kewajiban aktif yang belum lunas per akhir periode terpilih."
+            : "Menampilkan hutang/kewajiban yang dicatat dalam rentang periode terpilih."}
+        </p>
+      </div>
+
       {/* ── Filter Bar ────────────────────────────────── */}
       <div className="bg-[#111823] border border-[#1e293b] rounded-xl px-5 py-4 mb-6 flex flex-wrap items-center gap-3">
         {/* Bulan */}
         <div className="relative">
           <select
-            value={month}
-            onChange={(e) => handleMonthChange(parseInt(e.target.value, 10))}
+            value={month === null ? "ALL" : month}
+            onChange={(e) => {
+              const val = e.target.value;
+              handleMonthChange(val === "ALL" ? null : parseInt(val, 10));
+            }}
             className="appearance-none bg-[#0b1016] border border-[#1e293b] text-gray-300 text-xs rounded-lg pl-3 pr-7 py-2 focus:outline-none focus:border-orange-500 cursor-pointer"
           >
+            <option value="ALL">Semua Bulan</option>
             {MONTHS.map((m, i) => (
               <option key={i} value={i}>
                 {m}
@@ -326,8 +380,9 @@ export default function DetailLiabilitasPage() {
           placeholder="Cari kewajiban/kreditor..."
           suggestUrl="/api/detail/liabilitas"
           extraParams={{
+            mode,
             year: String(year),
-            month: String(month),
+            ...(month !== null ? { month: String(month) } : {}),
             ...(kategori ? { kategori } : {}),
             ...(status ? { status } : {}),
           }}
