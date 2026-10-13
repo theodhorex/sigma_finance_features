@@ -9,6 +9,15 @@ import {
 } from "@/lib/parsers";
 import { applyRules, fetchActiveRules } from "@/lib/categorize";
 
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+const ALLOWED_MIMES = [
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-excel",
+  "text/csv",
+  "application/csv",
+  "application/octet-stream",
+];
+
 export async function POST(req: NextRequest) {
   let batchId: string | null = null;
 
@@ -20,6 +29,25 @@ export async function POST(req: NextRequest) {
     if (!file) {
       return NextResponse.json({ error: "File wajib diunggah." }, { status: 400 });
     }
+
+    // F-08: Validasi ukuran file
+    if (file.size > MAX_FILE_SIZE) {
+      return NextResponse.json(
+        { error: `File terlalu besar. Maksimum ${MAX_FILE_SIZE / 1024 / 1024}MB.` },
+        { status: 413 }
+      );
+    }
+
+    // F-08: Validasi tipe file / ekstensi
+    const ext = file.name.split(".").pop()?.toLowerCase();
+    const validExt = ["xlsx", "xls", "csv"].includes(ext ?? "");
+    if (!ALLOWED_MIMES.includes(file.type) && !validExt) {
+      return NextResponse.json(
+        { error: "Format file tidak didukung. Gunakan file Excel (.xlsx, .xls) atau CSV (.csv)." },
+        { status: 415 }
+      );
+    }
+
     if (!["PEMASUKAN", "PENGELUARAN", "ASET", "PINDAH_AKUN", "LIABILITAS"].includes(type ?? "")) {
       return NextResponse.json(
         { error: "Tipe tidak valid. Pilih: PEMASUKAN, PENGELUARAN, ASET, PINDAH_AKUN, atau LIABILITAS." },
@@ -27,13 +55,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Sanitasi nama file
+    const safeFilename = file.name.replace(/[^a-zA-Z0-9._\-\s]/g, "_").slice(0, 255);
+
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    // Buat batch — status PENDING dulu
+    // Buat batch — status PENDING
     const batch = await prisma.uploadBatch.create({
       data: {
-        filename: file.name,
+        filename: safeFilename,
         type: type as "PEMASUKAN" | "PENGELUARAN" | "ASET" | "PINDAH_AKUN" | "LIABILITAS",
         status: "PENDING",
       },
@@ -43,7 +74,7 @@ export async function POST(req: NextRequest) {
     let totalRows = 0;
     let applied = 0;
 
-    // ── PEMASUKAN ────────────────────────────────────────
+    // F-02: Bungkus operasi parsing & insert ke database dalam prisma.$transaction()
     if (type === "PEMASUKAN") {
       const rows = parsePemasukan(buffer);
       const rules = await fetchActiveRules("PEMASUKAN");
@@ -57,11 +88,16 @@ export async function POST(req: NextRequest) {
         return r;
       });
 
-      await prisma.pemasukan.createMany({
-        data: enriched.map((r) => ({ ...r, uploadBatchId: batch.id })),
-      });
+      await prisma.$transaction(async (tx) => {
+        await tx.pemasukan.createMany({
+          data: enriched.map((r) => ({ ...r, uploadBatchId: batch.id })),
+        });
+        await tx.uploadBatch.update({
+          where: { id: batch.id },
+          data: { status: "PROCESSED", totalRows },
+        });
+      }, { timeout: 30000 });
 
-    // ── PENGELUARAN ──────────────────────────────────────
     } else if (type === "PENGELUARAN") {
       const rows = parsePengeluaran(buffer);
       const rules = await fetchActiveRules("PENGELUARAN");
@@ -75,27 +111,44 @@ export async function POST(req: NextRequest) {
         return r;
       });
 
-      await prisma.pengeluaran.createMany({
-        data: enriched.map((r) => ({ ...r, uploadBatchId: batch.id })),
-      });
+      await prisma.$transaction(async (tx) => {
+        await tx.pengeluaran.createMany({
+          data: enriched.map((r) => ({ ...r, uploadBatchId: batch.id })),
+        });
+        await tx.uploadBatch.update({
+          where: { id: batch.id },
+          data: { status: "PROCESSED", totalRows },
+        });
+      }, { timeout: 30000 });
 
-    // ── ASET ─────────────────────────────────────────────
     } else if (type === "ASET") {
       const rows = parseAset(buffer);
       totalRows = rows.length;
-      await prisma.aset.createMany({
-        data: rows.map((r) => ({ ...r, uploadBatchId: batch.id })),
-      });
 
-    // ── PINDAH AKUN (TRANSFER KAS/BANK) ──────────────────
+      await prisma.$transaction(async (tx) => {
+        await tx.aset.createMany({
+          data: rows.map((r) => ({ ...r, uploadBatchId: batch.id })),
+        });
+        await tx.uploadBatch.update({
+          where: { id: batch.id },
+          data: { status: "PROCESSED", totalRows },
+        });
+      }, { timeout: 30000 });
+
     } else if (type === "PINDAH_AKUN") {
       const rows = parsePindahAkun(buffer);
       totalRows = rows.length;
-      await prisma.pindahAkun.createMany({
-        data: rows.map((r) => ({ ...r, uploadBatchId: batch.id })),
-      });
 
-    // ── LIABILITAS (KEWAJIBAN / HUTANG) ──────────────────
+      await prisma.$transaction(async (tx) => {
+        await tx.pindahAkun.createMany({
+          data: rows.map((r) => ({ ...r, uploadBatchId: batch.id })),
+        });
+        await tx.uploadBatch.update({
+          where: { id: batch.id },
+          data: { status: "PROCESSED", totalRows },
+        });
+      }, { timeout: 30000 });
+
     } else if (type === "LIABILITAS") {
       const rows = parseLiabilitas(buffer);
       const rules = await fetchActiveRules("LIABILITAS");
@@ -114,16 +167,16 @@ export async function POST(req: NextRequest) {
         return r;
       });
 
-      await prisma.liabilitas.createMany({
-        data: enriched.map((r) => ({ ...r, uploadBatchId: batch.id })),
-      });
+      await prisma.$transaction(async (tx) => {
+        await tx.liabilitas.createMany({
+          data: enriched.map((r) => ({ ...r, uploadBatchId: batch.id })),
+        });
+        await tx.uploadBatch.update({
+          where: { id: batch.id },
+          data: { status: "PROCESSED", totalRows },
+        });
+      }, { timeout: 30000 });
     }
-
-    // ── Update batch jadi PROCESSED ───────────────────
-    await prisma.uploadBatch.update({
-      where: { id: batch.id },
-      data: { status: "PROCESSED", totalRows },
-    });
 
     return NextResponse.json({
       success: true,
@@ -136,7 +189,7 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     console.error("[UPLOAD_ERROR]", error);
 
-    // ── Jika batch sudah terbuat, tandai sebagai FAILED ──
+    // Jika terjadi kegagalan, tandai batch sebagai FAILED
     if (batchId) {
       try {
         await prisma.uploadBatch.update({
