@@ -18,9 +18,11 @@ import {
   Download,
   Pencil,
   History,
+  Wallet,
 } from "lucide-react";
 import EditAsetModal from "@/components/EditAsetModal";
 import AsetHistoryModal from "@/components/AsetHistoryModal";
+import KasBerjalanView from "@/components/KasBerjalanView";
 
 const YEARS = Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - i);
 
@@ -105,6 +107,7 @@ const STATUS_CONFIG = {
 };
 
 export default function DetailAsetPage() {
+  const [activeMainTab, setActiveMainTab] = useState<"ASET_TETAP" | "KAS_BERJALAN">("ASET_TETAP");
   const [year, setYear] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [page, setPage] = useState(1);
@@ -164,10 +167,54 @@ export default function DetailAsetPage() {
 
   return (
     <AppShell
-      title="Detail Aset & Depresiasi"
-      description="Daftar inventaris aset tetap, nilai buku terdepresiasi garis lurus, dan status masa manfaat"
+      title={
+        activeMainTab === "ASET_TETAP"
+          ? "Detail Aset & Depresiasi"
+          : "Kas Berjalan (Aset Lancar)"
+      }
+      description={
+        activeMainTab === "ASET_TETAP"
+          ? "Daftar inventaris aset tetap, nilai buku terdepresiasi garis lurus, dan status masa manfaat"
+          : "Rincian transaksi kas masuk, kas keluar operasional, mutasi internal, dan saldo kas berjalan"
+      }
     >
-      {/* ── Navigasi Kembali & Filter Bar ──────────────────── */}
+      {/* ── Main Tab Switcher (Aset Tetap vs Kas Berjalan) ── */}
+      <div className="flex items-center gap-2 border-b border-[#1e293b] mb-6">
+        <button
+          onClick={() => setActiveMainTab("ASET_TETAP")}
+          className={`flex items-center gap-2 pb-3.5 px-3 text-sm font-semibold border-b-2 transition-all cursor-pointer ${
+            activeMainTab === "ASET_TETAP"
+              ? "border-blue-500 text-blue-400"
+              : "border-transparent text-gray-400 hover:text-gray-200 hover:border-gray-700"
+          }`}
+        >
+          <Boxes className="w-4 h-4" />
+          <span>Inventaris Aset Tetap</span>
+          {meta && (
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#1a222f] text-gray-300 font-normal">
+              {meta.total}
+            </span>
+          )}
+        </button>
+
+        <button
+          onClick={() => setActiveMainTab("KAS_BERJALAN")}
+          className={`flex items-center gap-2 pb-3.5 px-3 text-sm font-semibold border-b-2 transition-all cursor-pointer ${
+            activeMainTab === "KAS_BERJALAN"
+              ? "border-emerald-500 text-emerald-400"
+              : "border-transparent text-gray-400 hover:text-gray-200 hover:border-gray-700"
+          }`}
+        >
+          <Wallet className="w-4 h-4" />
+          <span>Kas Berjalan (Aset Lancar)</span>
+        </button>
+      </div>
+
+      {activeMainTab === "KAS_BERJALAN" ? (
+        <KasBerjalanView />
+      ) : (
+        <>
+          {/* ── Navigasi Kembali & Filter Bar ──────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <Link
           href="/"
@@ -562,6 +609,8 @@ export default function DetailAsetPage() {
           </div>
         )}
       </div>
+        </>
+      )}
 
       {/* ── Modal Edit / Lengkapi Data Aset ─────────────────── */}
       <EditAsetModal
