@@ -4,7 +4,11 @@ import {
   JenisEfek,
   UploadType,
 } from "@prisma/client";
-import { CategorizationRuleFull, createFallbackRule } from "./categorize";
+import {
+  CategorizationRuleFull,
+  createFallbackRule,
+  determinePosisiSekunder,
+} from "./categorize";
 
 /**
  * Representasi baris draft jurnal neraca sebelum disimpan ke tabel JurnalNeraca.
@@ -23,24 +27,25 @@ export interface DraftJurnalNeraca {
 /**
  * Pure function untuk menyusun draft entri jurnal neraca dari rule yang cocok + nominal + tanggal.
  *
- * Logika Arah Mutasi (Debet/Kredit):
+ * Logika Arah Mutasi (Debet/Kredit) Standar Akuntansi Berpasangan (Double-Entry):
  * 1. Efek Utama (Akun Utama / Kas Berjalan):
- *    - PEMASUKAN: Posisi DEBIT. Dalam akuntansi berpasangan, pilar ASET (seperti Kas Berjalan) memiliki
- *      saldo normal debet. Pemasukan uang kas menambah saldo kas riil perusahaan, sehingga dicatat
- *      di posisi DEBIT (+).
- *    - PENGELUARAN: Posisi KREDIT. Pengeluaran uang kas mengurangi likuiditas aset kas perusahaan,
- *      sehingga dicatat di posisi KREDIT (-).
+ *    - PEMASUKAN: Posisi DEBIT. Pilar ASET (Kas Berjalan) bertambah di DEBIT (+).
+ *    - PENGELUARAN: Posisi KREDIT. Likuiditas aset kas berkurang di KREDIT (-).
  *    - Rumus akumulasi Kas Berjalan: SUM(Debit) - SUM(Kredit).
  *
  * 2. Efek Sekunder (Akun Terdampak / Sisi Ganda):
  *    - Dieksekusi HANYA jika rule.logikaPerhitungan !== "TIDAK_BERPENGARUH".
- *    - MENAMBAH_KATEGORI_LAIN: Posisi DEBIT. Menambah saldo/catatan pada kategori neraca terdampak
- *      (cth: Kasus 1 -> Hutang Bank bertambah DEBIT; Kasus 2 -> Aset Tetap bertambah DEBIT).
- *    - MENGURANGI_KATEGORI_LAIN: Posisi KREDIT. Mengurangi saldo/catatan pada kategori neraca terdampak.
+ *    - Pilar ASET: Bertambah di DEBIT (MENAMBAH_KATEGORI_LAIN), berkurang di KREDIT (MENGURANGI_KATEGORI_LAIN).
+ *    - Pilar LIABILITAS & EKUITAS: Bertambah di KREDIT (MENAMBAH_KATEGORI_LAIN), berkurang di DEBIT (MENGURANGI_KATEGORI_LAIN).
+ *    - Menjamin jurnal selalu seimbang (Total Debit = Total Kredit) untuk setiap transaksi.
  *
  * 3. Fallback (Tidak Ada Rule yang Cocok):
  *    - Jika rule bernilai null atau undefined, fungsi secara otomatis menggunakan createFallbackRule()
  *      yang menempatkan efek utama pada ASET -> Kas Berjalan (tanpa efek sekunder).
+ *
+ * @deprecated Gunakan `buildBalancedJurnalEntries` dari `lib/categorize`.
+ * Fungsi ini dipertahankan untuk backward compatibility dan telah diselaraskan
+ * dengan konvensi akuntansi berpasangan yang baku.
  */
 export function buildJurnalEntries(
   rule: CategorizationRuleFull | null | undefined,
@@ -80,8 +85,10 @@ export function buildJurnalEntries(
     activeRule.kategoriNeracaTerdampak &&
     activeRule.kategoriTujuanTerdampak
   ) {
-    const posisiSekunder: PosisiMutasi =
-      activeRule.logikaPerhitungan === "MENAMBAH_KATEGORI_LAIN" ? "DEBIT" : "KREDIT";
+    const posisiSekunder: PosisiMutasi = determinePosisiSekunder(
+      activeRule.kategoriNeracaTerdampak,
+      activeRule.logikaPerhitungan
+    );
 
     entries.push({
       tanggal: entryDate,

@@ -5,11 +5,11 @@ import type { CategorizationRuleFull } from "@/lib/categorize";
 describe("buildJurnalEntries", () => {
   const tanggalTransaksi = new Date("2026-03-01T10:00:00.000Z");
 
-  it("Kasus 1: Pinjam modal bank Rp150.000.000 menghasilkan 2 entri (Kas Berjalan DEBIT, Hutang Bank DEBIT)", () => {
+  it("Kasus 1: Pinjam modal bank Rp150.000.000 menghasilkan 2 entri seimbang (Kas Berjalan DEBIT, Hutang Bank KREDIT)", () => {
     // Skenario: Penerimaan dana pinjaman bank sebesar Rp150.000.000
-    // Aturan bisnis:
+    // Aturan bisnis (Standar Akuntansi Berpasangan):
     // - Efek Utama: Kas Berjalan bertambah (ASET -> DEBIT)
-    // - Efek Sekunder: Hutang Bank bertambah (LIABILITAS -> DEBIT karena MENAMBAH_KATEGORI_LAIN)
+    // - Efek Sekunder: Hutang Bank bertambah (LIABILITAS -> KREDIT)
     const rulePinjaman: CategorizationRuleFull = {
       id: "rule-pinjaman-1",
       keyword: "pinjaman modal bank",
@@ -45,13 +45,13 @@ describe("buildJurnalEntries", () => {
       categorizationRuleId: "rule-pinjaman-1",
     });
 
-    // Entri 2: Efek Sekunder
+    // Entri 2: Efek Sekunder (LIABILITAS bertambah di KREDIT)
     expect(entries[1]).toEqual({
       tanggal: tanggalTransaksi,
       kategoriNeraca: "LIABILITAS",
       kategoriTujuan: "Hutang Bank",
       nominal: 150000000,
-      posisi: "DEBIT",
+      posisi: "KREDIT",
       jenisEfek: "SEKUNDER",
       deskripsi: "Pencairan kredit modal usaha BCA",
       categorizationRuleId: "rule-pinjaman-1",
@@ -189,7 +189,7 @@ describe("buildJurnalEntries", () => {
     });
   });
 
-  it("Logika Pengurangan (MENGURANGI_KATEGORI_LAIN): Menghasilkan entri sekunder posisi KREDIT", () => {
+  it("Logika Pengurangan (MENGURANGI_KATEGORI_LAIN): Mengurangi Liabilitas pada posisi DEBIT", () => {
     const rulePelunasan: CategorizationRuleFull = {
       id: "rule-pelunasan-1",
       keyword: "cicilan bank",
@@ -212,8 +212,8 @@ describe("buildJurnalEntries", () => {
     );
 
     expect(entries).toHaveLength(2);
-    expect(entries[0].posisi).toBe("KREDIT"); // Kas berkurang
-    expect(entries[1].posisi).toBe("KREDIT"); // Hutang berkurang
+    expect(entries[0].posisi).toBe("KREDIT"); // Kas berkurang di KREDIT
+    expect(entries[1].posisi).toBe("DEBIT");  // Hutang berkurang di DEBIT
     expect(entries[1].kategoriNeraca).toBe("LIABILITAS");
     expect(entries[1].kategoriTujuan).toBe("Hutang Bank");
   });
