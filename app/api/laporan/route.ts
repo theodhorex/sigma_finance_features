@@ -117,9 +117,50 @@ export async function GET(req: NextRequest) {
     ),
   }));
 
-  const totalAset = asetDetail.reduce((s, a) => s + a.nilaiBuku, 0);
+  const totalNilaiBukuAsetTetap = asetDetail.reduce((s, a) => s + a.nilaiBuku, 0);
 
-  // ── Liabilitas (Kewajiban aktif per akhir periode) ────
+  // ── Agregasi JurnalNeraca (Konvensi Arah Generik: Saldo = SUM(DEBIT) - SUM(KREDIT)) ──
+  const jurnalAgg = await prisma.jurnalNeraca.groupBy({
+    by: ["kategoriNeraca", "kategoriTujuan", "posisi"],
+    _sum: { nominal: true },
+    where: { tanggal: { lte: targetDate } },
+  });
+
+  const breakdownMap = new Map<
+    string,
+    { kategoriNeraca: "ASET" | "LIABILITAS" | "EKUITAS"; kategoriTujuan: string; debit: number; kredit: number; saldo: number }
+  >();
+
+  for (const row of jurnalAgg) {
+    const key = `${row.kategoriNeraca}:${row.kategoriTujuan}`;
+    if (!breakdownMap.has(key)) {
+      breakdownMap.set(key, {
+        kategoriNeraca: row.kategoriNeraca,
+        kategoriTujuan: row.kategoriTujuan,
+        debit: 0,
+        kredit: 0,
+        saldo: 0,
+      });
+    }
+    const item = breakdownMap.get(key)!;
+    const nom = Number(row._sum.nominal || 0);
+    if (row.posisi === "DEBIT") {
+      item.debit += nom;
+    } else if (row.posisi === "KREDIT") {
+      item.kredit += nom;
+    }
+    // WAJIB: saldo = SUM(DEBIT) - SUM(KREDIT) berlaku SAMA untuk SEMUA pilar neraca
+    item.saldo = item.debit - item.kredit;
+  }
+
+  // Kas Berjalan di bawah ASET
+  const kasBerjalanItem = breakdownMap.get("ASET:Kas Berjalan");
+  const nominalKasBerjalan = kasBerjalanItem ? kasBerjalanItem.saldo : 0;
+
+  // Total Aset keseluruhan = Kas Berjalan (Aset Lancar) + Nilai Buku Aset Tetap
+  const totalAset = nominalKasBerjalan + totalNilaiBukuAsetTetap;
+
+  // ── Liabilitas (Kewajiban aktif per akhir periode dari model Liabilitas eksisting) ────
   const activeLiabilitas = await prisma.liabilitas.findMany({
     where: {
       tanggal: { lte: targetDate },
@@ -143,6 +184,29 @@ export async function GET(req: NextRequest) {
   });
 
   const totalLiabilitas = liabilitasDetail.reduce((s, l) => s + l.sisa, 0);
+
+  // ── Breakdown Liabilitas dari JurnalNeraca ────
+  const liabilitasDariJurnal = Array.from(breakdownMap.values())
+    .filter((b) => b.kategoriNeraca === "LIABILITAS")
+    .map((b) => ({
+      kategoriTujuan: b.kategoriTujuan,
+      debit: b.debit,
+      kredit: b.kredit,
+      saldo: b.saldo,
+    }));
+  const totalLiabilitasDariJurnal = liabilitasDariJurnal.reduce((s, l) => s + l.saldo, 0);
+
+  // ── Breakdown Ekuitas dari JurnalNeraca ────
+  const ekuitasDariJurnal = Array.from(breakdownMap.values())
+    .filter((b) => b.kategoriNeraca === "EKUITAS")
+    .map((b) => ({
+      kategoriTujuan: b.kategoriTujuan,
+      debit: b.debit,
+      kredit: b.kredit,
+      saldo: b.saldo,
+    }));
+  const totalEkuitasDariJurnal = ekuitasDariJurnal.reduce((s, e) => s + e.saldo, 0);
+
   const totalEkuitas = totalAset - totalLiabilitas;
   const modalPemilik = totalEkuitas - labaBersih;
 
@@ -166,15 +230,25 @@ export async function GET(req: NextRequest) {
       labaBersih,
     },
     neraca: {
-      aset: asetDetail,
+      aset: {
+        asetLancar: {
+          kasBerjalan: nominalKasBerjalan,
+        },
+        asetTetap: asetDetail,
+        totalAset,
+      },
       totalAset,
       liabilitas: liabilitasDetail,
       totalLiabilitas,
+      liabilitasDariJurnal,
+      totalLiabilitasDariJurnal,
       ekuitas: {
         modalPemilik,
         labaRugiBerjalan: labaBersih,
         total: totalEkuitas,
       },
+      ekuitasDariJurnal,
+      totalEkuitasDariJurnal,
       totalPasiva: totalLiabilitas + totalEkuitas,
       isBalanced: Math.abs(totalAset - (totalLiabilitas + totalEkuitas)) < 0.01,
     },
