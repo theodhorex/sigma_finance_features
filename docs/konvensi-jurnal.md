@@ -62,24 +62,59 @@ Fungsi domain murni untuk menentukan posisi ini diimplementasikan pada `lib/cate
 
 ---
 
-## 3. Daftar Kode Lama yang Memakai Konvensi Lama (Untuk Dibersihkan di Langkah Berikutnya)
+## 3. Status Pembersihan Kode Lama (Diselesaikan di Langkah 4)
 
-Sesuai batasan scope Langkah 3 (file `lib/neraca.ts` dan test-nya dilarang diubah pada langkah ini), kode-kode berikut masih menyimpan sisa konvensi lama dan dijadwalkan untuk dibersihkan/diselaraskan pada langkah refactoring berikutnya:
-
+Pada Langkah 4, seluruh sisa konvensi lama telah dibersihkan dan diselaraskan:
 1. **`lib/neraca.ts`:**
-   - **Baris 35–40 (Docstring):**
-     Menyatakan bahwa `MENAMBAH_KATEGORI_LAIN` selalu menghasilkan posisi `DEBIT` untuk semua kategori neraca terdampak, termasuk Hutang Bank.
-   - **Baris 83–84 (`buildJurnalEntries`):**
-     ```typescript
-     const posisiSekunder: PosisiMutasi =
-       activeRule.logikaPerhitungan === "MENAMBAH_KATEGORI_LAIN" ? "DEBIT" : "KREDIT";
-     ```
-     Logika ini tidak mempertimbangkan pilar neraca terdampak (`kategoriNeracaTerdampak`), sehingga masih menetapkan `DEBIT` untuk penambahan Liabilitas/Ekuitas. Fungsi ini saat ini sudah tidak digunakan oleh endpoint upload baru (karena endpoint upload menggunakan `determineJurnalPositions` dari `lib/categorize.ts`), namun perlu direfaktor agar konsisten.
-
+   - Docstring telah diperbarui mengikuti standar akuntansi berpasangan ganda.
+   - Fungsi `buildJurnalEntries` telah ditandai `@deprecated` dan logikanya telah diselaraskan menggunakan `determinePosisiSekunder` sehingga menghasilkan jurnal yang selalu seimbang.
 2. **`__tests__/lib/neraca.test.ts`:**
-   - **Baris 8–59 (Test Kasus 1):**
-     Menguji bahwa pinjaman bank menghasilkan `Hutang Bank` dengan `posisi: "DEBIT"`.
-   - **Baris 192–219 (Test Logika Pengurangan):**
-     Menguji pelunasan hutang bank yang mengharapkan `posisi: "KREDIT"`.
+   - Seluruh 6 unit test telah diselaraskan agar mengharapkan posisi baku:
+     - Kasus 1: `Hutang Bank` bertambah pada posisi **`KREDIT`**.
+     - Pelunasan: `Hutang Bank` berkurang pada posisi **`DEBIT`**.
 
-Kedua file di atas sengaja tidak disentuh pada Langkah 3 untuk mematuhi larangan modifikasi di luar scope file, dan akan diselaraskan pada langkah kerja berikutnya.
+---
+
+## 4. Dashboard: Kinerja Operasional vs Arus Kas
+
+Dashboard (`/api/dashboard`) secara tegas memisahkan dua dimensi finansial yang berbeda:
+
+### A. Kinerja Operasional (Laba Rugi Periodik)
+- Mengukur pendapatan dan beban usaha murni dalam periode yang dipilih (`month` 0-indexed).
+- Transaksi neraca ganda (`MENAMBAH_KATEGORI_LAIN` seperti pencairan pinjaman bank atau pembelian aset fisik) **dikecualikan dari metrik operasional** (`pemasukan`, `pengeluaran`, dan `net`).
+- Oleh karena itu, pada transaksi pinjaman modal bank (Kasus 1), metrik operasional bernilai `net = 0` karena pinjaman bank bukan laba/pendapatan operasional perusahaan.
+
+### B. Posisi Kas & Arus Kas (`arusKas`)
+- Mengukur likuiditas riil pergerakan uang kas:
+  - **`saldoKas`**: Saldo kas berjalan kumulatif dari awal historis hingga akhir periode (`SUM(DEBIT) - SUM(KREDIT)`). Konsisten dengan `kasBerjalanDariJurnal`.
+  - **`penerimaanKas`**: Total mutasi kas masuk (`DEBIT` Kas Berjalan dengan `jenisEfek: UTAMA`) di dalam bulan berjalan.
+  - **`pengeluaranKas`**: Total mutasi kas keluar (`KREDIT` Kas Berjalan) di dalam bulan berjalan.
+  - **`arusKasBersih`**: `penerimaanKas - pengeluaranKas`.
+- Pada Kasus 1 (Pinjaman Modal BCA Rp150.000.000):
+  - Kinerja Operasional: `net = 0` (bukan pendapatan usaha).
+  - Arus Kas: `penerimaanKas = 150.000.000`, `arusKasBersih = 150.000.000` (uang kas riil bertambah di rekening).
+- Pada Kasus 2 (Pengadaan Mesin Laser Rp15.000.000):
+  - Kinerja Operasional: `net = 0` (bukan beban usaha).
+  - Arus Kas: `pengeluaranKas = 15.000.000`, `arusKasBersih = -15.000.000` (uang kas riil keluar untuk investasi aset).
+
+---
+
+## 5. Catatan Penting: Laba Ditahan & Keseimbangan Pasca-Backfill (Syarat Langkah 6)
+
+> [!WARNING]
+> **Prasyarat Integritas Neraca Pasca-Backfill:**
+> Saat ini, formula modal pemilik dihitung sebagai:
+> $$\text{modalPemilik} = \text{modalAwal} + \text{totalEkuitasDariJurnal}$$
+> Formula ini **belum memuat akun Laba Ditahan (Retained Earnings) dari akumulasi periode-periode lalu**.
+> 
+> Konsekuensinya:
+> - Saat transaksi historis di-backfill ke tabel `JurnalNeraca`, akun `Kas Berjalan` akan menampung seluruh akumulasi laba operasional dari bulan-bulan sebelumnya, sehingga sisi **ASET akan membesar**.
+> - Namun sisi **PASIVA belum memiliki penampung laba periode lalu** tersebut (karena `labaBersih` yang ada saat ini hanya mencakup bulan berjalan).
+> - Akibatnya, `isBalanced` **akan bernilai `false` (tidak seimbang)** setelah backfill sampai fitur akumulasi Laba Ditahan diimplementasikan pada **Langkah 6**.
+
+---
+
+## 6. Lembar Pengesahan
+
+Disetujui oleh: `<nama>`, tanggal: `<tanggal>`
+
