@@ -20,19 +20,47 @@ export async function GET(req: NextRequest) {
   const range = monthRange(year, month);
   const usdRate = await getExchangeRate("USD", "IDR");
 
+  const jurnalSekunder = await prisma.jurnalNeraca.findMany({
+    where: {
+      jenisEfek: "SEKUNDER",
+      tanggal: range,
+    },
+    select: {
+      pemasukanId: true,
+      pengeluaranId: true,
+    },
+  });
+
+  const excludedPemasukanIds = jurnalSekunder
+    .map((j) => j.pemasukanId)
+    .filter((id): id is string => Boolean(id));
+  const excludedPengeluaranIds = jurnalSekunder
+    .map((j) => j.pengeluaranId)
+    .filter((id): id is string => Boolean(id));
+
+  const pemasukanWhere: Record<string, unknown> = { tanggal: range };
+  if (excludedPemasukanIds.length > 0) {
+    pemasukanWhere.id = { notIn: excludedPemasukanIds };
+  }
+
+  const pengeluaranWhere: Record<string, unknown> = { tanggal: range };
+  if (excludedPengeluaranIds.length > 0) {
+    pengeluaranWhere.id = { notIn: excludedPengeluaranIds };
+  }
+
   const [pemasukanAgg, pengeluaranAgg, pemasukanCount, pengeluaranCount, allAset, pengeluaranPerKategori] = await Promise.all([
     prisma.pemasukan.groupBy({
       by: ["mataUang"],
       _sum: { diterima: true, total: true, sisa: true },
-      where: { tanggal: range },
+      where: pemasukanWhere,
     }),
     prisma.pengeluaran.groupBy({
       by: ["mataUang"],
       _sum: { nominal: true },
-      where: { tanggal: range },
+      where: pengeluaranWhere,
     }),
-    prisma.pemasukan.count({ where: { tanggal: range } }),
-    prisma.pengeluaran.count({ where: { tanggal: range } }),
+    prisma.pemasukan.count({ where: pemasukanWhere }),
+    prisma.pengeluaran.count({ where: pengeluaranWhere }),
     prisma.aset.findMany({
       select: { hargaBeli: true, nilaiResidu: true, umurEkonomisThn: true, tahunPembelian: true },
     }),
@@ -40,7 +68,7 @@ export async function GET(req: NextRequest) {
       by: ["kategori"],
       _sum: { nominal: true },
       _count: { id: true },
-      where: { tanggal: range },
+      where: pengeluaranWhere,
       orderBy: { _sum: { nominal: "desc" } },
       take: 5,
     }),
