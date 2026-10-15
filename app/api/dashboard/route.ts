@@ -4,8 +4,13 @@ import { getExchangeRate } from "@/lib/exchangeRate";
 import { calcNilaiBuku } from "@/lib/depresiasi";
 import { calculateSaldoKategori } from "@/lib/categorize";
 
+/**
+ * Filter rentang tanggal periode bulan.
+ * Catatan penting: Parameter `month` bertipe 0-indexed (0 = Januari, 1 = Februari, ..., 11 = Desember)
+ * sesuai konvensi JavaScript Date API.
+ */
 function monthRange(year: number, month: number) {
-  const start = new Date(year, month, 1);
+  const start = new Date(year, month, 1, 0, 0, 0, 0);
   const end = new Date(year, month + 1, 0, 23, 59, 59, 999);
   return { gte: start, lte: end };
 }
@@ -100,7 +105,8 @@ export async function GET(req: NextRequest) {
     totalPengeluaran += Number(p._sum.nominal || 0) * rate;
   }
 
-  // ── Saldo Kas Berjalan dari JurnalNeraca (SUM(DEBIT) - SUM(KREDIT)) ──
+  // ── 1. Saldo Kas Berjalan Kumulatif (sampai akhir periode lte: endOfMonth) ──
+  // Kumulatif: Mencakup seluruh mutasi Kas Berjalan dari awal historis hingga akhir bulan yang dipilih
   const jurnalKasAgg = await prisma.jurnalNeraca.groupBy({
     by: ["posisi"],
     _sum: { nominal: true },
@@ -118,7 +124,39 @@ export async function GET(req: NextRequest) {
     if (j.posisi === "DEBIT") debitKas += val;
     if (j.posisi === "KREDIT") kreditKas += val;
   }
+  // Saldo kas kumulatif menggunakan kaidah normal saldo ASET = debit - kredit
   const kasBerjalanDariJurnal = calculateSaldoKategori("ASET", debitKas, kreditKas);
+  const saldoKas = kasBerjalanDariJurnal;
+
+  // ── 2. Mutasi Kas Berjalan Per Periode Berjalan (tanggal: range) ──
+  // Per Periode: Hanya mencatat mutasi uang kas yang terjadi di dalam bulan berjalan (month 0-indexed)
+  const [jurnalKasMasukAgg, jurnalKasKeluarAgg] = await Promise.all([
+    // Penerimaan Kas: Total mutasi DEBIT Kas Berjalan (jenisEfek UTAMA) dalam periode berjalan
+    prisma.jurnalNeraca.aggregate({
+      _sum: { nominal: true },
+      where: {
+        kategoriNeraca: "ASET",
+        kategoriTujuan: "Kas Berjalan",
+        posisi: "DEBIT",
+        jenisEfek: "UTAMA",
+        tanggal: range,
+      },
+    }),
+    // Pengeluaran Kas: Total mutasi KREDIT Kas Berjalan dalam periode berjalan
+    prisma.jurnalNeraca.aggregate({
+      _sum: { nominal: true },
+      where: {
+        kategoriNeraca: "ASET",
+        kategoriTujuan: "Kas Berjalan",
+        posisi: "KREDIT",
+        tanggal: range,
+      },
+    }),
+  ]);
+
+  const penerimaanKas = Number(jurnalKasMasukAgg._sum.nominal || 0);
+  const pengeluaranKas = Number(jurnalKasKeluarAgg._sum.nominal || 0);
+  const arusKasBersih = penerimaanKas - pengeluaranKas;
 
   return NextResponse.json({
     period: { year, month },
@@ -140,6 +178,12 @@ export async function GET(req: NextRequest) {
     net: totalDiterima - totalPengeluaran,
     aset: { count: allAset.length, totalNilaiBuku },
     kasBerjalanDariJurnal,
+    arusKas: {
+      saldoKas,
+      penerimaanKas,
+      pengeluaranKas,
+      arusKasBersih,
+    },
   });
 }
 
