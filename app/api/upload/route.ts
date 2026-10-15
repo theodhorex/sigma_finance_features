@@ -7,8 +7,12 @@ import {
   parsePindahAkun,
   parseLiabilitas,
 } from "@/lib/parsers";
-import { applyRules, fetchActiveRules, matchRuleFull } from "@/lib/categorize";
-import { buildJurnalEntries } from "@/lib/neraca";
+import {
+  applyRules,
+  fetchActiveRules,
+  matchRuleFull,
+  buildBalancedJurnalEntries,
+} from "@/lib/categorize";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_MIMES = [
@@ -113,7 +117,7 @@ export async function POST(req: NextRequest) {
         });
 
         const nominal = r.diterima > 0 ? r.diterima : r.total;
-        const jurnalList = buildJurnalEntries(
+        const jurnalList = buildBalancedJurnalEntries(
           matchedRule,
           nominal,
           r.tanggal,
@@ -187,7 +191,7 @@ export async function POST(req: NextRequest) {
           kategori,
         });
 
-        const jurnalList = buildJurnalEntries(
+        const jurnalList = buildBalancedJurnalEntries(
           matchedRule,
           r.nominal,
           r.tanggal,
