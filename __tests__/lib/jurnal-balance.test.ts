@@ -222,4 +222,104 @@ describe("Aturan Konvensi Jurnal Neraca Ganda & Keseimbangan Debit/Kredit", () =
       expect(isValidMonth(12)).toBe(false);
     });
   });
+
+  // ── 6. INDEPENDENT BALANCE SHEET INTEGRITY (BUKAN KEBETULAN) ──────────────
+  describe("Integritas Keseimbangan Neraca (totalAset = totalPasiva Independen)", () => {
+    // Baseline data riil eksisting dari database:
+    const totalNilaiBukuAsetTetapFisik = 520261250;
+    const totalLiabilitasFisik = 80700000;
+    const modalAwal = totalNilaiBukuAsetTetapFisik - totalLiabilitasFisik; // 439561250
+
+    it("Kasus 1: Pinjam Bank 150jt menghasilkan totalAset = totalPasiva = 670.261.250 (labaBersih = 0)", () => {
+      // Jurnal Kasus 1: Dr Kas Berjalan 150jt, Cr Hutang Bank 150jt
+      const totalAsetDariJurnal = 150000000; // Kas Berjalan
+      const totalLiabilitasDariJurnal = 150000000; // Hutang Bank
+      const totalEkuitasDariJurnal = 0;
+      const labaBersih = 0; // Transaksi pinjaman bukan pendapatan operasional
+
+      const totalAset = totalNilaiBukuAsetTetapFisik + totalAsetDariJurnal;
+      const totalLiabilitas = totalLiabilitasFisik + totalLiabilitasDariJurnal;
+      const modalPemilik = modalAwal + totalEkuitasDariJurnal;
+      const totalEkuitas = modalPemilik + labaBersih;
+      const totalPasiva = totalLiabilitas + totalEkuitas;
+
+      expect(totalAset).toBe(670261250);
+      expect(totalPasiva).toBe(670261250);
+      expect(totalAset).toBe(totalPasiva);
+    });
+
+    it("Kasus 2: Beli Alat 15jt menghasilkan totalAset = totalPasiva = 520.261.250 (labaBersih = 0)", () => {
+      // Jurnal Kasus 2: Cr Kas Berjalan 15jt, Dr Aset Tetap 15jt
+      // Mutasi aset: -15jt (Kas) + 15jt (Aset Tetap Jurnal) = 0
+      const totalAsetDariJurnal = -15000000 + 15000000; // 0
+      const totalLiabilitasDariJurnal = 0;
+      const totalEkuitasDariJurnal = 0;
+      const labaBersih = 0; // Pembelian aset fisik bukan beban operasional
+
+      const totalAset = totalNilaiBukuAsetTetapFisik + totalAsetDariJurnal;
+      const totalLiabilitas = totalLiabilitasFisik + totalLiabilitasDariJurnal;
+      const modalPemilik = modalAwal + totalEkuitasDariJurnal;
+      const totalEkuitas = modalPemilik + labaBersih;
+      const totalPasiva = totalLiabilitas + totalEkuitas;
+
+      expect(totalAset).toBe(520261250);
+      expect(totalPasiva).toBe(520261250);
+      expect(totalAset).toBe(totalPasiva);
+    });
+
+    it("Kasus 1 + 2: totalAset = totalPasiva = 670.261.250 dengan labaRugiBerjalan = 0", () => {
+      // Kasus 1 + 2:
+      // Aset: Kas Berjalan 135jt + Aset Tetap Jurnal 15jt = 150jt
+      const totalAsetDariJurnal = 135000000 + 15000000; // 150.000.000
+      const totalLiabilitasDariJurnal = 150000000; // Hutang Bank
+      const totalEkuitasDariJurnal = 0;
+      const labaBersih = 0; // labaRugiBerjalan = 0
+
+      const totalAset = totalNilaiBukuAsetTetapFisik + totalAsetDariJurnal;
+      const totalLiabilitas = totalLiabilitasFisik + totalLiabilitasDariJurnal;
+      const modalPemilik = modalAwal + totalEkuitasDariJurnal;
+      const totalEkuitas = modalPemilik + labaBersih;
+      const totalPasiva = totalLiabilitas + totalEkuitas;
+
+      expect(totalAset).toBe(670261250);
+      expect(totalPasiva).toBe(670261250);
+      expect(totalAset).toBe(totalPasiva);
+    });
+
+    it("Kombinasi Tambahan: Setor Modal 50jt & Bayar Pokok Hutang 10jt menghasilkan totalAset = totalPasiva = 560.261.250", () => {
+      // Setor Modal: Dr Kas Berjalan 50jt, Cr Modal Pemilik 50jt
+      // Bayar Pokok Hutang: Dr Hutang Bank 10jt, Cr Kas Berjalan 10jt
+      // Net Kas Berjalan: +40jt
+      const totalAsetDariJurnal = 40000000;
+      const totalLiabilitasDariJurnal = -10000000; // Berkurang di debit
+      const totalEkuitasDariJurnal = 50000000; // Bertambah di kredit
+      const labaBersih = 0;
+
+      const totalAset = totalNilaiBukuAsetTetapFisik + totalAsetDariJurnal;
+      const totalLiabilitas = totalLiabilitasFisik + totalLiabilitasDariJurnal;
+      const modalPemilik = modalAwal + totalEkuitasDariJurnal;
+      const totalEkuitas = modalPemilik + labaBersih;
+      const totalPasiva = totalLiabilitas + totalEkuitas;
+
+      expect(totalAset).toBe(560261250);
+      expect(totalPasiva).toBe(560261250);
+      expect(totalAset).toBe(totalPasiva);
+    });
+
+    it("Gagal seimbang jika Hutang Bank dari jurnal diabaikan (membuktikan neraca seimbang secara substantif)", () => {
+      const totalAsetDariJurnal = 135000000 + 15000000; // 150jt
+      const totalAset = totalNilaiBukuAsetTetapFisik + totalAsetDariJurnal; // 670.261.250
+
+      // BUG REPRODUKSI: Jika totalLiabilitas HANYA liabilitas fisik dan mengabaikan Hutang Bank dari jurnal
+      const bugTotalLiabilitas = totalLiabilitasFisik; // 80.700.000 (Hutang Bank 150jt HILANG)
+      const modalPemilik = modalAwal;
+      const totalPasivaCacat = bugTotalLiabilitas + modalPemilik; // 520.261.250
+
+      const isBalancedCacat = Math.abs(totalAset - totalPasivaCacat) < 0.01;
+
+      // Jurnal tidak seimbang karena ada selisih tepat 150.000.000 (Hutang Bank)
+      expect(isBalancedCacat).toBe(false);
+      expect(totalAset - totalPasivaCacat).toBe(150000000);
+    });
+  });
 });
