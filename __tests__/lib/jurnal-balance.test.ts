@@ -193,4 +193,33 @@ describe("Aturan Konvensi Jurnal Neraca Ganda & Keseimbangan Debit/Kredit", () =
       expect(asetTetapSaldo).toBe(15000000);
     });
   });
+
+  // ── 5. VERIFIKASI RANGE FILTER BULAN (0-INDEXED DATE JAVASCRIPT) ───────────
+  describe("Verifikasi Parameter Month (0-Indexed)", () => {
+    it("month = 2 mencakup tanggal 15 Maret 2026 secara akurat", () => {
+      const year = 2026;
+      const month = 2; // 0 = Januari, 1 = Februari, 2 = Maret
+      const start = new Date(year, month, 1);
+      const end = new Date(year, month + 1, 0, 23, 59, 59, 999);
+
+      const targetDate = new Date("2026-03-15T10:00:00.000Z");
+
+      expect(start.getMonth()).toBe(2); // Maret
+      expect(start.getDate()).toBe(1);
+      expect(end.getMonth()).toBe(2); // Maret
+      expect(end.getDate()).toBe(31); // 31 Maret
+
+      expect(targetDate.getTime()).toBeGreaterThanOrEqual(start.getTime());
+      expect(targetDate.getTime()).toBeLessThanOrEqual(end.getTime());
+    });
+
+    it("validasi month menolak angka di luar 0 - 11", () => {
+      const isValidMonth = (m: number) => m >= 0 && m <= 11;
+      expect(isValidMonth(-1)).toBe(false);
+      expect(isValidMonth(0)).toBe(true);  // Januari
+      expect(isValidMonth(2)).toBe(true);  // Maret
+      expect(isValidMonth(11)).toBe(true); // Desember
+      expect(isValidMonth(12)).toBe(false);
+    });
+  });
 });
