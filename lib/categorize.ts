@@ -3,8 +3,10 @@ import {
   UploadType,
   NeracaKategori,
   LogikaPerhitungan,
+  PosisiMutasi,
   CategorizationRule,
 } from "@prisma/client";
+import type { DraftJurnalNeraca } from "./neraca";
 
 export interface Rule {
   keyword: string;
@@ -118,4 +120,122 @@ export async function fetchActiveRules(type: UploadType): Promise<Categorization
     orderBy: [{ priority: "desc" }, { keyword: "asc" }],
   });
 }
+
+/**
+ * TABEL KEPUTUSAN PENENTUAN POSISI DEBIT / KREDIT JURNAL NERACA GANDA
+ * ===================================================================
+ * Konvensi Akuntansi Baku:
+ * - ASET: Bertambah di DEBIT (+), berkurang di KREDIT (-)
+ * - LIABILITAS: Bertambah di KREDIT (+), berkurang di DEBIT (-)
+ * - EKUITAS: Bertambah di KREDIT (+), berkurang di DEBIT (-)
+ *
+ * Efek Utama selalu menyentuh akun Kas Berjalan (pilar ASET):
+ * - PEMASUKAN (uang masuk kas)  -> Posisi UTAMA = DEBIT
+ * - PENGELUARAN (uang keluar kas) -> Posisi UTAMA = KREDIT
+ *
+ * Efek Sekunder (Akun Terdampak) ditentukan agar JURNAL SELALU SEIMBANG (Total Debit = Total Kredit):
+ * +-----+----------------+--------------+--------------------------+------------------+------------------+-----------------+---------------------------+
+ * | No  | Tipe Transaksi | Posisi Utama | Kategori Terdampak       | Logika Bisnis    | Posisi Sekunder  | Total Jurnal    | Contoh Kasus              |
+ * +-----+----------------+--------------+--------------------------+------------------+------------------+-----------------+---------------------------+
+ * | 1   | PEMASUKAN      | DEBIT (Kas+) | LIABILITAS (Hutang)      | MENAMBAH (+)     | KREDIT (Hutang+) | Dr Kas / Cr Lia | Pinjaman Bank Rp150 jt    |
+ * | 2   | PEMASUKAN      | DEBIT (Kas+) | EKUITAS (Modal)          | MENAMBAH (+)     | KREDIT (Modal+)  | Dr Kas / Cr Eku | Setor Modal Rp50 jt       |
+ * | 3   | PEMASUKAN      | DEBIT (Kas+) | ASET (Aset Lain)         | MENGURANGI (-)   | KREDIT (Aset-)   | Dr Kas / Cr Ast | Jual Inventaris Rp20 jt   |
+ * | 4   | PENGELUARAN    | KREDIT (Kas-)| ASET (Aset Tetap)        | MENAMBAH (+)     | DEBIT (Aset+)    | Dr Ast / Cr Kas | Beli Alat Rp15 jt         |
+ * | 5   | PENGELUARAN    | KREDIT (Kas-)| LIABILITAS (Bayar Hutang)| MENGURANGI (-)   | DEBIT (Hutang-)  | Dr Lia / Cr Kas | Bayar Pokok Hutang Rp10 jt|
+ * | 6   | PENGELUARAN    | KREDIT (Kas-)| EKUITAS (Prive/Dividen)  | MENGURANGI (-)   | DEBIT (Ekuitas-) | Dr Eku / Cr Kas | Tarik Prive Rp5 jt        |
+ * | 7   | PEMASUKAN      | DEBIT (Kas+) | -                        | TIDAK_BERPENGARUH| -                | Efek Utama saja | Penjualan Produk Biasa    |
+ * | 8   | PENGELUARAN    | KREDIT (Kas-)| -                        | TIDAK_BERPENGARUH| -                | Efek Utama saja | Biaya Iklan / Operasional |
+ * +-----+----------------+--------------+--------------------------+------------------+------------------+-----------------+---------------------------+
+ */
+export function determinePosisiSekunder(
+  kategoriNeracaTerdampak: NeracaKategori,
+  logikaPerhitungan: LogikaPerhitungan
+): PosisiMutasi {
+  if (kategoriNeracaTerdampak === "ASET") {
+    // ASET bertambah di DEBIT, berkurang di KREDIT
+    return logikaPerhitungan === "MENAMBAH_KATEGORI_LAIN" ? "DEBIT" : "KREDIT";
+  } else {
+    // LIABILITAS dan EKUITAS bertambah di KREDIT, berkurang di DEBIT
+    return logikaPerhitungan === "MENAMBAH_KATEGORI_LAIN" ? "KREDIT" : "DEBIT";
+  }
+}
+
+/**
+ * Rumus saldo baku neraca:
+ * - ASET = DEBIT - KREDIT
+ * - LIABILITAS = KREDIT - DEBIT
+ * - EKUITAS = KREDIT - DEBIT
+ */
+export function calculateSaldoKategori(
+  kategoriNeraca: NeracaKategori,
+  debit: number,
+  kredit: number
+): number {
+  if (kategoriNeraca === "ASET") {
+    return debit - kredit;
+  }
+  return kredit - debit;
+}
+
+/**
+ * Pure function penyusun draft entri jurnal neraca seimbang (Double-Entry Bookkeeping).
+ * Menjamin Total Debit = Total Kredit untuk seluruh transaksi dengan efek sekunder.
+ */
+export function buildBalancedJurnalEntries(
+  rule: CategorizationRuleFull | null | undefined,
+  nominal: number | { toNumber?: () => number; toString?: () => string },
+  tanggal: Date,
+  uploadType?: UploadType,
+  deskripsi?: string | null
+): DraftJurnalNeraca[] {
+  const effectiveType: UploadType = uploadType ?? rule?.type ?? "PENGELUARAN";
+  const activeRule = rule ?? createFallbackRule(effectiveType);
+
+  const rawNominal = typeof nominal === "number" ? nominal : Number(nominal);
+  const cleanNominal = Math.abs(rawNominal);
+  const entryDate = tanggal instanceof Date ? tanggal : new Date(tanggal);
+
+  const entries: DraftJurnalNeraca[] = [];
+
+  // 1. Entri Efek Utama (Akun Kas Berjalan - pilar ASET)
+  // PEMASUKAN menambah kas (DEBIT), PENGELUARAN mengurangi kas (KREDIT)
+  const posisiUtama: PosisiMutasi = effectiveType === "PEMASUKAN" ? "DEBIT" : "KREDIT";
+
+  entries.push({
+    tanggal: entryDate,
+    kategoriNeraca: activeRule.kategoriNeraca ?? "ASET",
+    kategoriTujuan: activeRule.kategoriTujuan ?? "Kas Berjalan",
+    nominal: cleanNominal,
+    posisi: posisiUtama,
+    jenisEfek: "UTAMA",
+    deskripsi: deskripsi ?? null,
+    categorizationRuleId: activeRule.id && activeRule.id !== "fallback" ? activeRule.id : null,
+  });
+
+  // 2. Entri Efek Sekunder (Akun Terdampak)
+  if (
+    activeRule.logikaPerhitungan !== "TIDAK_BERPENGARUH" &&
+    activeRule.kategoriNeracaTerdampak &&
+    activeRule.kategoriTujuanTerdampak
+  ) {
+    const posisiSekunder = determinePosisiSekunder(
+      activeRule.kategoriNeracaTerdampak,
+      activeRule.logikaPerhitungan
+    );
+
+    entries.push({
+      tanggal: entryDate,
+      kategoriNeraca: activeRule.kategoriNeracaTerdampak,
+      kategoriTujuan: activeRule.kategoriTujuanTerdampak,
+      nominal: cleanNominal,
+      posisi: posisiSekunder,
+      jenisEfek: "SEKUNDER",
+      deskripsi: deskripsi ?? null,
+      categorizationRuleId: activeRule.id && activeRule.id !== "fallback" ? activeRule.id : null,
+    });
+  }
+
+  return entries;
+}
+
 
