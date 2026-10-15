@@ -319,6 +319,7 @@ export default function FinancialReport() {
           <button
             onClick={eksporLabaRugi}
             disabled={loading}
+            suppressHydrationWarning
             className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-gray-400 hover:text-white border border-[#1e293b] hover:border-[#2d3b50] rounded-lg transition-colors disabled:opacity-40"
           >
             <Download className="w-3.5 h-3.5" />
@@ -327,6 +328,7 @@ export default function FinancialReport() {
           <button
             onClick={eksporNeraca}
             disabled={loading}
+            suppressHydrationWarning
             className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-gray-400 hover:text-white border border-[#1e293b] hover:border-[#2d3b50] rounded-lg transition-colors disabled:opacity-40"
           >
             <Download className="w-3.5 h-3.5" />
