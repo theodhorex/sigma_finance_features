@@ -70,6 +70,9 @@ export function createFallbackRule(type: UploadType = "PENGELUARAN"): Categoriza
 
 /**
  * Pencocokan rule lengkap (7 field) berbasis keyword deskripsi.
+ * Signature tunggal yang bersih dan konsisten:
+ * matchRuleFull(description, rules, type?)
+ *
  * Menggunakan algoritma persis sama dengan applyRules():
  * - Case-insensitive substring match
  * - Sort order: priority DESC, keyword.length DESC
@@ -81,31 +84,16 @@ export function createFallbackRule(type: UploadType = "PENGELUARAN"): Categoriza
  * Jika membutuhkan fallback rule, gunakan createFallbackRule(type) atau biarkan helper neraca
  * menerapkannya secara otomatis.
  */
-export function matchRuleFull<T extends CategorizationRuleFull>(
+export function matchRuleFull<T extends CategorizationRuleFull = CategorizationRuleFull>(
   description: string,
-  rulesOrType: T[] | UploadType,
-  typeOrRules?: UploadType | T[]
+  rules: T[],
+  type?: UploadType
 ): T | null {
-  let rules: T[] = [];
-  let filterType: UploadType | undefined;
-
-  if (Array.isArray(rulesOrType)) {
-    rules = rulesOrType;
-    if (typeof typeOrRules === "string") {
-      filterType = typeOrRules as UploadType;
-    }
-  } else if (typeof rulesOrType === "string") {
-    filterType = rulesOrType as UploadType;
-    if (Array.isArray(typeOrRules)) {
-      rules = typeOrRules;
-    }
-  }
-
   if (!description || !rules || rules.length === 0) return null;
   const desc = description.toLowerCase();
   let candidateRules = rules;
-  if (filterType) {
-    candidateRules = candidateRules.filter((r) => r.type === filterType);
+  if (type) {
+    candidateRules = candidateRules.filter((r) => r.type === type);
   }
   const matches = candidateRules.filter(
     (r) => r.keyword && desc.includes(r.keyword.toLowerCase())
