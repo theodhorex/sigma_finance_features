@@ -35,9 +35,34 @@ export async function GET(req: NextRequest) {
 
   const usdRate = await getExchangeRate("USD", "IDR");
 
+  // ── Pendapatan (Pemasukan) & Beban (Pengeluaran) ────────
+  // Transaksi yang ber-rule MENAMBAH_KATEGORI_LAIN / MENGURANGI_KATEGORI_LAIN ke LIABILITAS, EKUITAS, atau ASET
+  // (misal: pinjaman bank, setor modal, beli aset tetap, bayar pokok hutang, prive) memiliki efek sekunder di JurnalNeraca.
+  // Transaksi ini adalah mutasi neraca, BUKAN pendapatan maupun beban operasional.
+  const jurnalSekunder = await prisma.jurnalNeraca.findMany({
+    where: {
+      jenisEfek: "SEKUNDER",
+      tanggal: range,
+    },
+    select: {
+      pemasukanId: true,
+      pengeluaranId: true,
+    },
+  });
+
+  const excludedPemasukanIds = jurnalSekunder
+    .map((j) => j.pemasukanId)
+    .filter((id): id is string => Boolean(id));
+  const excludedPengeluaranIds = jurnalSekunder
+    .map((j) => j.pengeluaranId)
+    .filter((id): id is string => Boolean(id));
+
   // ── Pendapatan (Pemasukan) ────────────────────────────
   const pemasukanWhere: Record<string, unknown> = { tanggal: range };
   if (keyword) pemasukanWhere.liniBisnis = { contains: keyword };
+  if (excludedPemasukanIds.length > 0) {
+    pemasukanWhere.id = { notIn: excludedPemasukanIds };
+  }
 
   const pendapatanRaw = await prisma.pemasukan.groupBy({
     by: ["liniBisnis", "mataUang"],
@@ -63,6 +88,9 @@ export async function GET(req: NextRequest) {
   // ── Beban (Pengeluaran) ──────────────────────────────
   const pengeluaranWhere: Record<string, unknown> = { tanggal: range };
   if (keyword) pengeluaranWhere.kategori = { contains: keyword };
+  if (excludedPengeluaranIds.length > 0) {
+    pengeluaranWhere.id = { notIn: excludedPengeluaranIds };
+  }
 
   const bebanRaw = await prisma.pengeluaran.groupBy({
     by: ["kategori", "mataUang"],
@@ -158,8 +186,20 @@ export async function GET(req: NextRequest) {
   const kasBerjalanItem = breakdownMap.get("ASET:Kas Berjalan");
   const nominalKasBerjalan = kasBerjalanItem ? kasBerjalanItem.saldo : 0;
 
-  // Total Aset keseluruhan = Kas Berjalan (Aset Lancar) + Nilai Buku Aset Tetap
-  const totalAset = nominalKasBerjalan + totalNilaiBukuAsetTetap;
+  // ── Breakdown Aset dari JurnalNeraca ────
+  const asetDariJurnal = Array.from(breakdownMap.values())
+    .filter((b) => b.kategoriNeraca === "ASET")
+    .map((b) => ({
+      kategoriTujuan: b.kategoriTujuan,
+      debit: b.debit,
+      kredit: b.kredit,
+      saldo: b.saldo,
+    }));
+  const totalAsetDariJurnal = asetDariJurnal.reduce((s, a) => s + a.saldo, 0);
+
+  // Total Aset keseluruhan = Nilai Buku Aset Tetap Fisik + Total Aset Buku Besar (Kas Berjalan + Aset dari Jurnal)
+  // Tidak ada double counting Kas Berjalan karena totalNilaiBukuAsetTetap murni dari tabel Aset fisik.
+  const totalAset = totalNilaiBukuAsetTetap + totalAsetDariJurnal;
 
   // ── Liabilitas (Kewajiban aktif per akhir periode dari model Liabilitas eksisting) ────
   const activeLiabilitas = await prisma.liabilitas.findMany({
@@ -184,18 +224,7 @@ export async function GET(req: NextRequest) {
     };
   });
 
-  const totalLiabilitas = liabilitasDetail.reduce((s, l) => s + l.sisa, 0);
-
-  // ── Breakdown Aset dari JurnalNeraca ────
-  const asetDariJurnal = Array.from(breakdownMap.values())
-    .filter((b) => b.kategoriNeraca === "ASET")
-    .map((b) => ({
-      kategoriTujuan: b.kategoriTujuan,
-      debit: b.debit,
-      kredit: b.kredit,
-      saldo: b.saldo,
-    }));
-  const totalAsetDariJurnal = asetDariJurnal.reduce((s, a) => s + a.saldo, 0);
+  const totalLiabilitasFisik = liabilitasDetail.reduce((s, l) => s + l.sisa, 0);
 
   // ── Breakdown Liabilitas dari JurnalNeraca ────
   const liabilitasDariJurnal = Array.from(breakdownMap.values())
@@ -208,6 +237,9 @@ export async function GET(req: NextRequest) {
     }));
   const totalLiabilitasDariJurnal = liabilitasDariJurnal.reduce((s, l) => s + l.saldo, 0);
 
+  // Total Liabilitas keseluruhan = Liabilitas Fisik Terdaftar + Liabilitas dari Jurnal (Hutang Bank, dll)
+  const totalLiabilitas = totalLiabilitasFisik + totalLiabilitasDariJurnal;
+
   // ── Breakdown Ekuitas dari JurnalNeraca ────
   const ekuitasDariJurnal = Array.from(breakdownMap.values())
     .filter((b) => b.kategoriNeraca === "EKUITAS")
@@ -219,8 +251,12 @@ export async function GET(req: NextRequest) {
     }));
   const totalEkuitasDariJurnal = ekuitasDariJurnal.reduce((s, e) => s + e.saldo, 0);
 
-  const totalEkuitas = totalAset - totalLiabilitas;
-  const modalPemilik = totalEkuitas - labaBersih;
+  // Modal Pemilik Awal = Selisih Aset Fisik Awal dikurangi Liabilitas Fisik Awal
+  const modalAwal = totalNilaiBukuAsetTetap - totalLiabilitasFisik;
+  const modalPemilik = modalAwal + totalEkuitasDariJurnal;
+  const totalEkuitas = modalPemilik + labaBersih;
+  const totalPasiva = totalLiabilitas + totalEkuitas;
+  const isBalanced = Math.abs(totalAset - totalPasiva) < 0.01;
 
   return NextResponse.json({
     generatedAt: new Date().toISOString(),
@@ -265,8 +301,8 @@ export async function GET(req: NextRequest) {
       },
       ekuitasDariJurnal,
       totalEkuitasDariJurnal,
-      totalPasiva: totalLiabilitas + totalEkuitas,
-      isBalanced: Math.abs(totalAset - (totalLiabilitas + totalEkuitas)) < 0.01,
+      totalPasiva,
+      isBalanced,
     },
   });
 }
