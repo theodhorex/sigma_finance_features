@@ -29,6 +29,28 @@ enum PemasukanStatus {
   SEBAGIAN
 }
 
+enum NeracaKategori {
+  ASET
+  LIABILITAS
+  EKUITAS
+}
+
+enum LogikaPerhitungan {
+  TIDAK_BERPENGARUH
+  MENAMBAH_KATEGORI_LAIN
+  MENGURANGI_KATEGORI_LAIN
+}
+
+enum PosisiMutasi {
+  DEBIT
+  KREDIT
+}
+
+enum JenisEfek {
+  UTAMA
+  SEKUNDER
+}
+
 // ─── Upload Batch ────────────────────────────────────────
 // Setiap kali user upload 1 file, akan dibuat 1 UploadBatch
 
@@ -68,6 +90,8 @@ model Pemasukan {
   uploadBatchId String
   uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
 
+  jurnalNeraca  JurnalNeraca[]
+
   createdAt DateTime @default(now())
 
   @@index([tanggal])
@@ -91,6 +115,8 @@ model Pengeluaran {
 
   uploadBatchId String
   uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+
+  jurnalNeraca  JurnalNeraca[]
 
   createdAt DateTime @default(now())
 
@@ -145,16 +171,25 @@ model AsetHistory {
 // Rules untuk auto-kategorisasi row yang tidak memiliki kategori
 
 model CategorizationRule {
-  id          String     @id @default(uuid())
-  keyword     String     // kata kunci yang dicari di deskripsi/nama transaksi
-  type        UploadType // PEMASUKAN, PENGELUARAN, atau ASET
-  targetValue String     // nilai kategori/liniBisnis yang akan diset
-  priority    Int        @default(0) // semakin tinggi = semakin diprioritaskan
-  isActive    Boolean    @default(true)
-  createdAt   DateTime   @default(now())
+  id                      String            @id @default(uuid())
+  keyword                 String            // kata kunci yang dicari di deskripsi/nama transaksi
+  type                    UploadType        // PEMASUKAN, PENGELUARAN, atau ASET
+  kategoriNeraca          NeracaKategori    @default(ASET)
+  kategoriTujuan          String            @default("Kas Berjalan")
+  logikaPerhitungan       LogikaPerhitungan @default(TIDAK_BERPENGARUH)
+  kategoriNeracaTerdampak NeracaKategori?
+  kategoriTujuanTerdampak String?
+  targetValue             String            // nilai kategori/liniBisnis yang akan diset
+  priority                Int               @default(0) // semakin tinggi = semakin diprioritaskan
+  isActive                Boolean           @default(true)
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @default(now()) @updatedAt
+
+  jurnalNeraca            JurnalNeraca[]
 
   @@index([type, isActive])
   @@index([keyword])
+  @@index([kategoriNeraca, kategoriTujuan])
 }
 
 // ─── Pindah Akun (Transfer Kas/Bank) ──────────────────────
@@ -214,5 +249,46 @@ model Liabilitas {
   @@index([jatuhTempo])
   @@index([uploadBatchId])
   @@index([mataUang])
+}
+
+// ─── Kategori Tujuan (Master Referensi) ───────────────────
+
+model KategoriTujuan {
+  id             String         @id @default(uuid())
+  nama           String         @unique
+  kategoriNeraca NeracaKategori
+  isActive       Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+
+  @@index([kategoriNeraca])
+}
+
+// ─── Jurnal Mutasi Neraca (Buku Besar Penyeimbang) ────────
+
+model JurnalNeraca {
+  id                   String              @id @default(uuid())
+  tanggal              DateTime
+  kategoriNeraca       NeracaKategori
+  kategoriTujuan       String
+  nominal              Decimal             @db.Decimal(18, 2)
+  posisi               PosisiMutasi
+  jenisEfek            JenisEfek           @default(UTAMA)
+  deskripsi            String?
+
+  pemasukanId          String?
+  pemasukan            Pemasukan?          @relation(fields: [pemasukanId], references: [id], onDelete: Cascade)
+
+  pengeluaranId        String?
+  pengeluaran          Pengeluaran?        @relation(fields: [pengeluaranId], references: [id], onDelete: Cascade)
+
+  categorizationRuleId String?
+  categorizationRule   CategorizationRule? @relation(fields: [categorizationRuleId], references: [id], onDelete: SetNull)
+
+  createdAt            DateTime            @default(now())
+
+  @@index([tanggal])
+  @@index([kategoriNeraca, kategoriTujuan])
+  @@index([pemasukanId])
+  @@index([pengeluaranId])
 }
 

@@ -11,10 +11,16 @@ function createMockRule(
     id: "rule-" + Math.random().toString(36).substring(7),
     keyword,
     type: "PENGELUARAN",
+    kategoriNeraca: "ASET",
+    kategoriTujuan: "Kas Berjalan",
+    logikaPerhitungan: "TIDAK_BERPENGARUH",
+    kategoriNeracaTerdampak: null,
+    kategoriTujuanTerdampak: null,
     targetValue,
     priority,
     isActive: true,
     createdAt: new Date(),
+    updatedAt: new Date(),
   };
 }
 
