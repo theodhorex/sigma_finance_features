@@ -322,4 +322,126 @@ describe("Aturan Konvensi Jurnal Neraca Ganda & Keseimbangan Debit/Kredit", () =
       expect(totalAset - totalPasivaCacat).toBe(150000000);
     });
   });
+
+  // ── 7. BLOK ARUS KAS DASHBOARD (penerimaanKas, pengeluaranKas, arusKasBersih, saldoKas) ──
+  describe("Blok Arus Kas Dashboard", () => {
+    // Fungsi simulasi kalkulasi arus kas dashboard (persis logika app/api/dashboard/route.ts)
+    function computeArusKas(
+      jurnalsPeriode: { kategoriNeraca: string; kategoriTujuan: string; posisi: string; jenisEfek: string; nominal: number }[],
+      jurnalsKumulatif: { kategoriNeraca: string; kategoriTujuan: string; posisi: string; nominal: number }[]
+    ) {
+      // 1. Saldo Kas Kumulatif (sampai akhir periode lte: endOfMonth)
+      let debitKumulatif = 0;
+      let kreditKumulatif = 0;
+      for (const j of jurnalsKumulatif) {
+        if (j.kategoriNeraca === "ASET" && j.kategoriTujuan === "Kas Berjalan") {
+          if (j.posisi === "DEBIT") debitKumulatif += j.nominal;
+          if (j.posisi === "KREDIT") kreditKumulatif += j.nominal;
+        }
+      }
+      const saldoKas = calculateSaldoKategori("ASET", debitKumulatif, kreditKumulatif);
+      const kasBerjalanDariJurnal = saldoKas;
+
+      // 2. Mutasi Kas Per Periode Berjalan (tanggal: range)
+      let penerimaanKas = 0;
+      let pengeluaranKas = 0;
+      for (const j of jurnalsPeriode) {
+        if (j.kategoriNeraca === "ASET" && j.kategoriTujuan === "Kas Berjalan") {
+          if (j.posisi === "DEBIT" && j.jenisEfek === "UTAMA") {
+            penerimaanKas += j.nominal;
+          }
+          if (j.posisi === "KREDIT") {
+            pengeluaranKas += j.nominal;
+          }
+        }
+      }
+      const arusKasBersih = penerimaanKas - pengeluaranKas;
+
+      return {
+        kasBerjalanDariJurnal,
+        arusKas: {
+          saldoKas,
+          penerimaanKas,
+          pengeluaranKas,
+          arusKasBersih,
+        },
+      };
+    }
+
+    it("Kasus 1 saja: Pinjaman Modal 150jt menghasilkan penerimaanKas 150jt, pengeluaranKas 0, arusKasBersih 150jt, saldoKas 150jt", () => {
+      // Kasus 1: Pemasukan Pinjaman 150jt
+      // Jurnal: Dr Kas Berjalan 150jt (UTAMA), Cr Hutang Bank 150jt (SEKUNDER)
+      const jurnalsKasus1 = [
+        { kategoriNeraca: "ASET", kategoriTujuan: "Kas Berjalan", posisi: "DEBIT", jenisEfek: "UTAMA", nominal: 150000000 },
+        { kategoriNeraca: "LIABILITAS", kategoriTujuan: "Hutang Bank", posisi: "KREDIT", jenisEfek: "SEKUNDER", nominal: 150000000 },
+      ];
+
+      const res = computeArusKas(jurnalsKasus1, jurnalsKasus1);
+
+      expect(res.arusKas.penerimaanKas).toBe(150000000);
+      expect(res.arusKas.pengeluaranKas).toBe(0);
+      expect(res.arusKas.arusKasBersih).toBe(150000000);
+      expect(res.arusKas.saldoKas).toBe(150000000);
+      expect(res.arusKas.saldoKas).toBe(res.kasBerjalanDariJurnal);
+    });
+
+    it("Kasus 2 saja: Beli Alat 15jt menghasilkan penerimaanKas 0, pengeluaranKas 15jt, arusKasBersih -15jt, saldoKas -15jt", () => {
+      // Kasus 2: Pengeluaran Beli Mesin 15jt
+      // Jurnal: Cr Kas Berjalan 15jt (UTAMA), Dr Aset Tetap 15jt (SEKUNDER)
+      const jurnalsKasus2 = [
+        { kategoriNeraca: "ASET", kategoriTujuan: "Kas Berjalan", posisi: "KREDIT", jenisEfek: "UTAMA", nominal: 15000000 },
+        { kategoriNeraca: "ASET", kategoriTujuan: "Aset Tetap", posisi: "DEBIT", jenisEfek: "SEKUNDER", nominal: 15000000 },
+      ];
+
+      const res = computeArusKas(jurnalsKasus2, jurnalsKasus2);
+
+      expect(res.arusKas.penerimaanKas).toBe(0);
+      expect(res.arusKas.pengeluaranKas).toBe(15000000);
+      expect(res.arusKas.arusKasBersih).toBe(-15000000);
+      expect(res.arusKas.saldoKas).toBe(-15000000);
+      expect(res.arusKas.saldoKas).toBe(res.kasBerjalanDariJurnal);
+    });
+
+    it("Kasus 1 + 2: Kumulatif Kas Berjalan 135jt, penerimaanKas 150jt, pengeluaranKas 15jt, arusKasBersih 135jt", () => {
+      const jurnalsCombined = [
+        { kategoriNeraca: "ASET", kategoriTujuan: "Kas Berjalan", posisi: "DEBIT", jenisEfek: "UTAMA", nominal: 150000000 },
+        { kategoriNeraca: "LIABILITAS", kategoriTujuan: "Hutang Bank", posisi: "KREDIT", jenisEfek: "SEKUNDER", nominal: 150000000 },
+        { kategoriNeraca: "ASET", kategoriTujuan: "Kas Berjalan", posisi: "KREDIT", jenisEfek: "UTAMA", nominal: 15000000 },
+        { kategoriNeraca: "ASET", kategoriTujuan: "Aset Tetap", posisi: "DEBIT", jenisEfek: "SEKUNDER", nominal: 15000000 },
+      ];
+
+      const res = computeArusKas(jurnalsCombined, jurnalsCombined);
+
+      expect(res.arusKas.penerimaanKas).toBe(150000000);
+      expect(res.arusKas.pengeluaranKas).toBe(15000000);
+      expect(res.arusKas.arusKasBersih).toBe(135000000);
+      expect(res.arusKas.saldoKas).toBe(135000000);
+      expect(res.arusKas.saldoKas).toBe(res.kasBerjalanDariJurnal);
+    });
+
+    it("Periode tanpa transaksi: penerimaanKas 0, pengeluaranKas 0, arusKasBersih 0 (saldoKas tetap konsisten dengan saldo kumulatif)", () => {
+      // Periode bulan kosong tanpa transaksi baru, tapi ada saldo kumulatif periode sebelumnya (135jt)
+      const jurnalsKumulatifSebelumnya = [
+        { kategoriNeraca: "ASET", kategoriTujuan: "Kas Berjalan", posisi: "DEBIT", nominal: 150000000 },
+        { kategoriNeraca: "ASET", kategoriTujuan: "Kas Berjalan", posisi: "KREDIT", nominal: 15000000 },
+      ];
+      const jurnalsPeriodeKosong: any[] = [];
+
+      const res = computeArusKas(jurnalsPeriodeKosong, jurnalsKumulatifSebelumnya);
+
+      expect(res.arusKas.penerimaanKas).toBe(0);
+      expect(res.arusKas.pengeluaranKas).toBe(0);
+      expect(res.arusKas.arusKasBersih).toBe(0);
+      expect(res.arusKas.saldoKas).toBe(135000000);
+      expect(res.arusKas.saldoKas).toBe(res.kasBerjalanDariJurnal);
+
+      // Periode kosong murni (belum pernah ada transaksi sama sekali)
+      const resMurniKosong = computeArusKas([], []);
+      expect(resMurniKosong.arusKas.penerimaanKas).toBe(0);
+      expect(resMurniKosong.arusKas.pengeluaranKas).toBe(0);
+      expect(resMurniKosong.arusKas.arusKasBersih).toBe(0);
+      expect(resMurniKosong.arusKas.saldoKas).toBe(0);
+      expect(resMurniKosong.arusKas.saldoKas).toBe(resMurniKosong.kasBerjalanDariJurnal);
+    });
+  });
 });
