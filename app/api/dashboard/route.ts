@@ -71,6 +71,26 @@ export async function GET(req: NextRequest) {
     totalPengeluaran += Number(p._sum.nominal || 0) * rate;
   }
 
+  // ── Saldo Kas Berjalan dari JurnalNeraca (SUM(DEBIT) - SUM(KREDIT)) ──
+  const jurnalKasAgg = await prisma.jurnalNeraca.groupBy({
+    by: ["posisi"],
+    _sum: { nominal: true },
+    where: {
+      kategoriNeraca: "ASET",
+      kategoriTujuan: "Kas Berjalan",
+      tanggal: { lte: endOfMonth },
+    },
+  });
+
+  let debitKas = 0;
+  let kreditKas = 0;
+  for (const j of jurnalKasAgg) {
+    const val = Number(j._sum.nominal || 0);
+    if (j.posisi === "DEBIT") debitKas += val;
+    if (j.posisi === "KREDIT") kreditKas += val;
+  }
+  const kasBerjalanDariJurnal = debitKas - kreditKas;
+
   return NextResponse.json({
     period: { year, month },
     pemasukan: {
@@ -90,6 +110,7 @@ export async function GET(req: NextRequest) {
     },
     net: totalDiterima - totalPengeluaran,
     aset: { count: allAset.length, totalNilaiBuku },
+    kasBerjalanDariJurnal,
   });
 }
 
