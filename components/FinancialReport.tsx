@@ -43,7 +43,15 @@ interface LaporanData {
     labaBersih: number;
   };
   neraca: {
-    aset: AsetRow[];
+    aset:
+      | {
+          asetLancar?: {
+            kasBerjalan?: number;
+          };
+          asetTetap?: AsetRow[];
+          totalAset?: number;
+        }
+      | AsetRow[];
     totalAset: number;
     liabilitas: LiabilitasNeracaRow[];
     totalLiabilitas: number;
@@ -228,13 +236,25 @@ export default function FinancialReport() {
     const tglGenerate = data.generatedAt
       ? formatGeneratedDate(data.generatedAt)
       : formatGeneratedDate(new Date().toISOString());
+
+    const asetList: AsetRow[] = Array.isArray(data.neraca.aset)
+      ? data.neraca.aset
+      : (data.neraca.aset?.asetTetap ?? []);
+
+    const kasBerjalan = !Array.isArray(data.neraca.aset)
+      ? (data.neraca.aset?.asetLancar?.kasBerjalan ?? 0)
+      : 0;
+
     const rows: string[][] = [
       ["RINCIAN NERACA"],
       [`Tanggal Generate: ${tglGenerate}`],
       [""],
       ["ASET"],
       ["Nama Aset", "Kode", "Lokasi", "Harga Beli (IDR)", "Nilai Buku (IDR)"],
-      ...data.neraca.aset.map((a) => [
+      ...(kasBerjalan !== 0
+        ? [["Kas Berjalan (Aset Lancar)", "-", "-", "-", String(kasBerjalan)]]
+        : []),
+      ...asetList.map((a) => [
         a.namaAset,
         a.kode ?? "",
         a.lokasi ?? "",
@@ -275,6 +295,17 @@ export default function FinancialReport() {
     data && data.labaRugi.labaBersih >= 0
       ? "text-emerald-400"
       : "text-rose-400";
+
+  const asetList: AsetRow[] = data
+    ? Array.isArray(data.neraca.aset)
+      ? data.neraca.aset
+      : (data.neraca.aset?.asetTetap ?? [])
+    : [];
+
+  const kasBerjalan =
+    data && !Array.isArray(data.neraca.aset)
+      ? (data.neraca.aset?.asetLancar?.kasBerjalan ?? 0)
+      : 0;
 
   return (
     <div className="bg-[#111823] border border-[#1e293b] rounded-xl overflow-hidden mt-6">
@@ -420,10 +451,17 @@ export default function FinancialReport() {
 
             {/* ASET */}
             <SectionLabel color="bg-blue-400" label="ASET" />
-            {data.neraca.aset.length === 0 ? (
+            {kasBerjalan !== 0 && (
+              <AmountRow
+                label="Kas Berjalan (Aset Lancar)"
+                amount={kasBerjalan}
+                color="text-blue-400"
+              />
+            )}
+            {asetList.length === 0 && kasBerjalan === 0 ? (
               <EmptyRow />
             ) : (
-              data.neraca.aset.slice(0, 8).map((a) => (
+              asetList.slice(0, 8).map((a) => (
                 <AmountRow
                   key={`${a.namaAset}-${a.kode}`}
                   label={`${a.namaAset}${a.kode ? ` (${a.kode})` : ""}`}
@@ -432,9 +470,9 @@ export default function FinancialReport() {
                 />
               ))
             )}
-            {data.neraca.aset.length > 8 && (
+            {asetList.length > 8 && (
               <p className="text-[11px] text-gray-600 px-1 mb-1">
-                +{data.neraca.aset.length - 8} aset lainnya...
+                +{asetList.length - 8} aset lainnya...
               </p>
             )}
             <AmountRow
