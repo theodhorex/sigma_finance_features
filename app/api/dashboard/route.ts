@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getExchangeRate } from "@/lib/exchangeRate";
 import { calcNilaiBuku } from "@/lib/depresiasi";
+import { calculateSaldoKategori } from "@/lib/categorize";
 
 function monthRange(year: number, month: number) {
   const start = new Date(year, month, 1);
@@ -89,7 +90,7 @@ export async function GET(req: NextRequest) {
     if (j.posisi === "DEBIT") debitKas += val;
     if (j.posisi === "KREDIT") kreditKas += val;
   }
-  const kasBerjalanDariJurnal = debitKas - kreditKas;
+  const kasBerjalanDariJurnal = calculateSaldoKategori("ASET", debitKas, kreditKas);
 
   return NextResponse.json({
     period: { year, month },
