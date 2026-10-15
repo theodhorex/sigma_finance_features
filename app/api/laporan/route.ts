@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getExchangeRate } from "@/lib/exchangeRate";
 import { calcNilaiBuku } from "@/lib/depresiasi";
 import { prisma } from "@/lib/prisma";
+import { calculateSaldoKategori } from "@/lib/categorize";
 
 
 export async function GET(req: NextRequest) {
@@ -149,8 +150,8 @@ export async function GET(req: NextRequest) {
     } else if (row.posisi === "KREDIT") {
       item.kredit += nom;
     }
-    // WAJIB: saldo = SUM(DEBIT) - SUM(KREDIT) berlaku SAMA untuk SEMUA pilar neraca
-    item.saldo = item.debit - item.kredit;
+    // Konvensi Baku Neraca: ASET = debit - kredit; LIABILITAS/EKUITAS = kredit - debit
+    item.saldo = calculateSaldoKategori(item.kategoriNeraca, item.debit, item.kredit);
   }
 
   // Kas Berjalan di bawah ASET
@@ -184,6 +185,17 @@ export async function GET(req: NextRequest) {
   });
 
   const totalLiabilitas = liabilitasDetail.reduce((s, l) => s + l.sisa, 0);
+
+  // ── Breakdown Aset dari JurnalNeraca ────
+  const asetDariJurnal = Array.from(breakdownMap.values())
+    .filter((b) => b.kategoriNeraca === "ASET")
+    .map((b) => ({
+      kategoriTujuan: b.kategoriTujuan,
+      debit: b.debit,
+      kredit: b.kredit,
+      saldo: b.saldo,
+    }));
+  const totalAsetDariJurnal = asetDariJurnal.reduce((s, a) => s + a.saldo, 0);
 
   // ── Breakdown Liabilitas dari JurnalNeraca ────
   const liabilitasDariJurnal = Array.from(breakdownMap.values())
@@ -235,9 +247,13 @@ export async function GET(req: NextRequest) {
           kasBerjalan: nominalKasBerjalan,
         },
         asetTetap: asetDetail,
+        asetDariJurnal,
+        totalAsetDariJurnal,
         totalAset,
       },
       totalAset,
+      asetDariJurnal,
+      totalAsetDariJurnal,
       liabilitas: liabilitasDetail,
       totalLiabilitas,
       liabilitasDariJurnal,
