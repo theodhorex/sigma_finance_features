@@ -7,7 +7,8 @@ import {
   parsePindahAkun,
   parseLiabilitas,
 } from "@/lib/parsers";
-import { applyRules, fetchActiveRules } from "@/lib/categorize";
+import { applyRules, fetchActiveRules, matchRuleFull } from "@/lib/categorize";
+import { buildJurnalEntries } from "@/lib/neraca";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_MIMES = [
@@ -80,18 +81,70 @@ export async function POST(req: NextRequest) {
       const rules = await fetchActiveRules("PEMASUKAN");
       totalRows = rows.length;
 
-      const enriched = rows.map((r) => {
-        if (!r.liniBisnis || r.liniBisnis.trim() === "") {
-          const matched = applyRules(r.keterangan, rules);
-          if (matched) { applied++; return { ...r, liniBisnis: matched }; }
+      const enriched: (typeof rows[0] & { id: string })[] = [];
+      const allJurnalEntries: {
+        tanggal: Date;
+        kategoriNeraca: any;
+        kategoriTujuan: string;
+        nominal: number;
+        posisi: any;
+        jenisEfek: any;
+        deskripsi: string | null;
+        pemasukanId: string;
+        categorizationRuleId: string | null;
+      }[] = [];
+
+      for (const r of rows) {
+        const rowId = crypto.randomUUID();
+        const matchedRule = matchRuleFull(r.keterangan, rules);
+
+        let liniBisnis = r.liniBisnis;
+        if (!liniBisnis || liniBisnis.trim() === "") {
+          if (matchedRule) {
+            applied++;
+            liniBisnis = matchedRule.targetValue;
+          }
         }
-        return r;
-      });
+
+        enriched.push({
+          ...r,
+          id: rowId,
+          liniBisnis,
+        });
+
+        const nominal = r.diterima > 0 ? r.diterima : r.total;
+        const jurnalList = buildJurnalEntries(
+          matchedRule,
+          nominal,
+          r.tanggal,
+          "PEMASUKAN",
+          r.keterangan
+        );
+
+        for (const je of jurnalList) {
+          allJurnalEntries.push({
+            tanggal: je.tanggal,
+            kategoriNeraca: je.kategoriNeraca,
+            kategoriTujuan: je.kategoriTujuan,
+            nominal: je.nominal,
+            posisi: je.posisi,
+            jenisEfek: je.jenisEfek,
+            deskripsi: je.deskripsi ?? null,
+            pemasukanId: rowId,
+            categorizationRuleId: je.categorizationRuleId ?? null,
+          });
+        }
+      }
 
       await prisma.$transaction(async (tx) => {
         await tx.pemasukan.createMany({
           data: enriched.map((r) => ({ ...r, uploadBatchId: batch.id })),
         });
+        if (allJurnalEntries.length > 0) {
+          await tx.jurnalNeraca.createMany({
+            data: allJurnalEntries,
+          });
+        }
         await tx.uploadBatch.update({
           where: { id: batch.id },
           data: { status: "PROCESSED", totalRows },
@@ -103,18 +156,69 @@ export async function POST(req: NextRequest) {
       const rules = await fetchActiveRules("PENGELUARAN");
       totalRows = rows.length;
 
-      const enriched = rows.map((r) => {
-        if (!r.kategori || r.kategori.trim() === "") {
-          const matched = applyRules(r.nama, rules);
-          if (matched) { applied++; return { ...r, kategori: matched }; }
+      const enriched: (typeof rows[0] & { id: string })[] = [];
+      const allJurnalEntries: {
+        tanggal: Date;
+        kategoriNeraca: any;
+        kategoriTujuan: string;
+        nominal: number;
+        posisi: any;
+        jenisEfek: any;
+        deskripsi: string | null;
+        pengeluaranId: string;
+        categorizationRuleId: string | null;
+      }[] = [];
+
+      for (const r of rows) {
+        const rowId = crypto.randomUUID();
+        const matchedRule = matchRuleFull(r.nama, rules);
+
+        let kategori = r.kategori;
+        if (!kategori || kategori.trim() === "") {
+          if (matchedRule) {
+            applied++;
+            kategori = matchedRule.targetValue;
+          }
         }
-        return r;
-      });
+
+        enriched.push({
+          ...r,
+          id: rowId,
+          kategori,
+        });
+
+        const jurnalList = buildJurnalEntries(
+          matchedRule,
+          r.nominal,
+          r.tanggal,
+          "PENGELUARAN",
+          r.nama
+        );
+
+        for (const je of jurnalList) {
+          allJurnalEntries.push({
+            tanggal: je.tanggal,
+            kategoriNeraca: je.kategoriNeraca,
+            kategoriTujuan: je.kategoriTujuan,
+            nominal: je.nominal,
+            posisi: je.posisi,
+            jenisEfek: je.jenisEfek,
+            deskripsi: je.deskripsi ?? null,
+            pengeluaranId: rowId,
+            categorizationRuleId: je.categorizationRuleId ?? null,
+          });
+        }
+      }
 
       await prisma.$transaction(async (tx) => {
         await tx.pengeluaran.createMany({
           data: enriched.map((r) => ({ ...r, uploadBatchId: batch.id })),
         });
+        if (allJurnalEntries.length > 0) {
+          await tx.jurnalNeraca.createMany({
+            data: allJurnalEntries,
+          });
+        }
         await tx.uploadBatch.update({
           where: { id: batch.id },
           data: { status: "PROCESSED", totalRows },
