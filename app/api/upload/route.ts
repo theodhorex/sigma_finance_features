@@ -13,6 +13,14 @@ import {
   matchRuleFull,
   buildBalancedJurnalEntries,
 } from "@/lib/categorize";
+import {
+  JenisEfek,
+  KategoriTujuan,
+  NeracaKategori,
+  PosisiMutasi,
+  SumberJurnal,
+  UploadType,
+} from "@prisma/client";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_MIMES = [
@@ -23,13 +31,38 @@ const ALLOWED_MIMES = [
   "application/octet-stream",
 ];
 
+function validateKategoriTujuanForUpload(
+  nama: string,
+  expectedPilar: NeracaKategori,
+  kategoriMap: Map<string, KategoriTujuan>
+): string | null {
+  const normalized = nama.trim();
+  if (
+    normalized.toLowerCase() === "laba (rugi) berjalan" ||
+    normalized.toLowerCase() === "laba berjalan"
+  ) {
+    return 'Kategori "Laba (Rugi) Berjalan" bersifat read-only dari perhitungan laba rugi dan tidak boleh dipakai pada jurnal upload.';
+  }
+  const kat = kategoriMap.get(normalized);
+  if (!kat) {
+    return `Kategori Tujuan "${normalized}" tidak ditemukan di tabel KategoriTujuan.`;
+  }
+  if (!kat.isActive) {
+    return `Kategori Tujuan "${normalized}" sedang tidak aktif.`;
+  }
+  if (kat.kategoriNeraca !== expectedPilar) {
+    return `Kategori Tujuan "${normalized}" berada pada pilar ${kat.kategoriNeraca}, tidak cocok dengan pilar ${expectedPilar}.`;
+  }
+  return null;
+}
+
 export async function POST(req: NextRequest) {
   let batchId: string | null = null;
 
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
-    const type = formData.get("type") as string | null;
+    const rawType = formData.get("type") as string | null;
 
     if (!file) {
       return NextResponse.json({ error: "File wajib diunggah." }, { status: 400 });
@@ -53,12 +86,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!["PEMASUKAN", "PENGELUARAN", "ASET", "PINDAH_AKUN", "LIABILITAS"].includes(type ?? "")) {
+    const normalizedInputType = rawType?.trim().toUpperCase() ?? "";
+    if (
+      ![
+        "PEMASUKAN",
+        "PENGELUARAN",
+        "ASET",
+        "PINDAH_AKUN",
+        "TRANSFER",
+        "LIABILITAS",
+      ].includes(normalizedInputType)
+    ) {
       return NextResponse.json(
-        { error: "Tipe tidak valid. Pilih: PEMASUKAN, PENGELUARAN, ASET, PINDAH_AKUN, atau LIABILITAS." },
+        { error: "Tipe tidak valid. Pilih: PEMASUKAN, PENGELUARAN, ASET, PINDAH_AKUN (atau TRANSFER), atau LIABILITAS." },
         { status: 400 }
       );
     }
+
+    const type: UploadType =
+      normalizedInputType === "TRANSFER"
+        ? "PINDAH_AKUN"
+        : (normalizedInputType as UploadType);
 
     // Sanitasi nama file
     const safeFilename = file.name.replace(/[^a-zA-Z0-9._\-\s]/g, "_").slice(0, 255);
@@ -70,7 +118,7 @@ export async function POST(req: NextRequest) {
     const batch = await prisma.uploadBatch.create({
       data: {
         filename: safeFilename,
-        type: type as "PEMASUKAN" | "PENGELUARAN" | "ASET" | "PINDAH_AKUN" | "LIABILITAS",
+        type,
         status: "PENDING",
       },
     });
@@ -82,17 +130,22 @@ export async function POST(req: NextRequest) {
     // F-02: Bungkus operasi parsing & insert ke database dalam prisma.$transaction()
     if (type === "PEMASUKAN") {
       const rows = parsePemasukan(buffer);
-      const rules = await fetchActiveRules("PEMASUKAN");
+      const [rules, allKategori] = await Promise.all([
+        fetchActiveRules("PEMASUKAN"),
+        prisma.kategoriTujuan.findMany(),
+      ]);
+      const kategoriMap = new Map(allKategori.map((k) => [k.nama, k]));
       totalRows = rows.length;
 
       const enriched: (typeof rows[0] & { id: string })[] = [];
       const allJurnalEntries: {
         tanggal: Date;
-        kategoriNeraca: any;
+        kategoriNeraca: NeracaKategori;
         kategoriTujuan: string;
         nominal: number;
-        posisi: any;
-        jenisEfek: any;
+        posisi: PosisiMutasi;
+        jenisEfek: JenisEfek;
+        sumber: SumberJurnal;
         deskripsi: string | null;
         pemasukanId: string;
         categorizationRuleId: string | null;
@@ -116,16 +169,35 @@ export async function POST(req: NextRequest) {
           liniBisnis,
         });
 
+        const saldoNormalTerdampak =
+          matchedRule?.kategoriTujuanTerdampak
+            ? kategoriMap.get(matchedRule.kategoriTujuanTerdampak)?.saldoNormal
+            : undefined;
+
         const nominal = r.diterima > 0 ? r.diterima : r.total;
         const jurnalList = buildBalancedJurnalEntries(
           matchedRule,
           nominal,
           r.tanggal,
           "PEMASUKAN",
-          r.keterangan
+          r.keterangan,
+          saldoNormalTerdampak
         );
 
         for (const je of jurnalList) {
+          const validationError = validateKategoriTujuanForUpload(
+            je.kategoriTujuan,
+            je.kategoriNeraca,
+            kategoriMap
+          );
+          if (validationError) {
+            await prisma.uploadBatch.update({
+              where: { id: batch.id },
+              data: { status: "FAILED" },
+            });
+            return NextResponse.json({ error: validationError }, { status: 400 });
+          }
+
           allJurnalEntries.push({
             tanggal: je.tanggal,
             kategoriNeraca: je.kategoriNeraca,
@@ -133,6 +205,7 @@ export async function POST(req: NextRequest) {
             nominal: je.nominal,
             posisi: je.posisi,
             jenisEfek: je.jenisEfek,
+            sumber: "PEMASUKAN",
             deskripsi: je.deskripsi ?? null,
             pemasukanId: rowId,
             categorizationRuleId: je.categorizationRuleId ?? null,
@@ -157,17 +230,22 @@ export async function POST(req: NextRequest) {
 
     } else if (type === "PENGELUARAN") {
       const rows = parsePengeluaran(buffer);
-      const rules = await fetchActiveRules("PENGELUARAN");
+      const [rules, allKategori] = await Promise.all([
+        fetchActiveRules("PENGELUARAN"),
+        prisma.kategoriTujuan.findMany(),
+      ]);
+      const kategoriMap = new Map(allKategori.map((k) => [k.nama, k]));
       totalRows = rows.length;
 
       const enriched: (typeof rows[0] & { id: string })[] = [];
       const allJurnalEntries: {
         tanggal: Date;
-        kategoriNeraca: any;
+        kategoriNeraca: NeracaKategori;
         kategoriTujuan: string;
         nominal: number;
-        posisi: any;
-        jenisEfek: any;
+        posisi: PosisiMutasi;
+        jenisEfek: JenisEfek;
+        sumber: SumberJurnal;
         deskripsi: string | null;
         pengeluaranId: string;
         categorizationRuleId: string | null;
@@ -191,15 +269,34 @@ export async function POST(req: NextRequest) {
           kategori,
         });
 
+        const saldoNormalTerdampak =
+          matchedRule?.kategoriTujuanTerdampak
+            ? kategoriMap.get(matchedRule.kategoriTujuanTerdampak)?.saldoNormal
+            : undefined;
+
         const jurnalList = buildBalancedJurnalEntries(
           matchedRule,
           r.nominal,
           r.tanggal,
           "PENGELUARAN",
-          r.nama
+          r.nama,
+          saldoNormalTerdampak
         );
 
         for (const je of jurnalList) {
+          const validationError = validateKategoriTujuanForUpload(
+            je.kategoriTujuan,
+            je.kategoriNeraca,
+            kategoriMap
+          );
+          if (validationError) {
+            await prisma.uploadBatch.update({
+              where: { id: batch.id },
+              data: { status: "FAILED" },
+            });
+            return NextResponse.json({ error: validationError }, { status: 400 });
+          }
+
           allJurnalEntries.push({
             tanggal: je.tanggal,
             kategoriNeraca: je.kategoriNeraca,
@@ -207,6 +304,7 @@ export async function POST(req: NextRequest) {
             nominal: je.nominal,
             posisi: je.posisi,
             jenisEfek: je.jenisEfek,
+            sumber: "PENGELUARAN",
             deskripsi: je.deskripsi ?? null,
             pengeluaranId: rowId,
             categorizationRuleId: je.categorizationRuleId ?? null,
@@ -247,6 +345,26 @@ export async function POST(req: NextRequest) {
       const rows = parsePindahAkun(buffer);
       totalRows = rows.length;
 
+      // Keputusan PO 4: Transfer dengan mataUangAsal != mataUangTujuan ditolak dengan HTTP 422
+      const mismatchedRow = rows.find(
+        (r) =>
+          r.mataUangAsal.trim().toUpperCase() !==
+          r.mataUangTujuan.trim().toUpperCase()
+      );
+      if (mismatchedRow) {
+        await prisma.uploadBatch.update({
+          where: { id: batch.id },
+          data: { status: "FAILED" },
+        });
+        return NextResponse.json(
+          {
+            error: `Transfer lintas mata uang (${mismatchedRow.mataUangAsal} ke ${mismatchedRow.mataUangTujuan}) tidak diizinkan. Mata uang asal dan tujuan harus sama (IDR ke IDR).`,
+          },
+          { status: 422 }
+        );
+      }
+
+      // Hanya menyimpan PindahAkun dan TIDAK membuat JurnalNeraca untuk transfer IDR ke IDR
       await prisma.$transaction(async (tx) => {
         await tx.pindahAkun.createMany({
           data: rows.map((r) => ({ ...r, uploadBatchId: batch.id })),
