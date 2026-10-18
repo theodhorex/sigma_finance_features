@@ -107,15 +107,21 @@ export async function GET(req: NextRequest) {
 
   // ── 1. Saldo Kas Berjalan Kumulatif (sampai akhir periode lte: endOfMonth) ──
   // Kumulatif: Mencakup seluruh mutasi Kas Berjalan dari awal historis hingga akhir bulan yang dipilih
-  const jurnalKasAgg = await prisma.jurnalNeraca.groupBy({
-    by: ["posisi"],
-    _sum: { nominal: true },
-    where: {
-      kategoriNeraca: "ASET",
-      kategoriTujuan: "Kas Berjalan",
-      tanggal: { lte: endOfMonth },
-    },
-  });
+  const [jurnalKasAgg, kasKategori] = await Promise.all([
+    prisma.jurnalNeraca.groupBy({
+      by: ["posisi"],
+      _sum: { nominal: true },
+      where: {
+        kategoriNeraca: "ASET",
+        kategoriTujuan: "Kas Berjalan",
+        tanggal: { lte: endOfMonth },
+      },
+    }),
+    prisma.kategoriTujuan.findUnique({
+      where: { nama: "Kas Berjalan" },
+      select: { saldoNormal: true },
+    }),
+  ]);
 
   let debitKas = 0;
   let kreditKas = 0;
@@ -124,8 +130,13 @@ export async function GET(req: NextRequest) {
     if (j.posisi === "DEBIT") debitKas += val;
     if (j.posisi === "KREDIT") kreditKas += val;
   }
-  // Saldo kas kumulatif menggunakan kaidah normal saldo ASET = debit - kredit
-  const kasBerjalanDariJurnal = calculateSaldoKategori("ASET", debitKas, kreditKas);
+  // Saldo kas kumulatif memakai saldoNormal dari tabel KategoriTujuan
+  const kasBerjalanDariJurnal = calculateSaldoKategori(
+    "ASET",
+    debitKas,
+    kreditKas,
+    kasKategori?.saldoNormal
+  );
   const saldoKas = kasBerjalanDariJurnal;
 
   // ── 2. Mutasi Kas Berjalan Per Periode Berjalan (tanggal: range) ──

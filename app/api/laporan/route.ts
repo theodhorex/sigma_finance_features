@@ -148,12 +148,21 @@ export async function GET(req: NextRequest) {
 
   const totalNilaiBukuAsetTetap = asetDetail.reduce((s, a) => s + a.nilaiBuku, 0);
 
-  // ── Agregasi JurnalNeraca (Konvensi Arah Generik: Saldo = SUM(DEBIT) - SUM(KREDIT)) ──
-  const jurnalAgg = await prisma.jurnalNeraca.groupBy({
-    by: ["kategoriNeraca", "kategoriTujuan", "posisi"],
-    _sum: { nominal: true },
-    where: { tanggal: { lte: targetDate } },
-  });
+  // ── Agregasi JurnalNeraca (Rumus saldo memakai saldoNormal dari tabel KategoriTujuan) ──
+  const [jurnalAgg, kategoriTujuanRows] = await Promise.all([
+    prisma.jurnalNeraca.groupBy({
+      by: ["kategoriNeraca", "kategoriTujuan", "posisi"],
+      _sum: { nominal: true },
+      where: { tanggal: { lte: targetDate } },
+    }),
+    prisma.kategoriTujuan.findMany({
+      select: { nama: true, saldoNormal: true },
+    }),
+  ]);
+
+  const saldoNormalMap = new Map(
+    kategoriTujuanRows.map((k) => [k.nama, k.saldoNormal])
+  );
 
   const breakdownMap = new Map<
     string,
@@ -178,8 +187,13 @@ export async function GET(req: NextRequest) {
     } else if (row.posisi === "KREDIT") {
       item.kredit += nom;
     }
-    // Konvensi Baku Neraca: ASET = debit - kredit; LIABILITAS/EKUITAS = kredit - debit
-    item.saldo = calculateSaldoKategori(item.kategoriNeraca, item.debit, item.kredit);
+    const saldoNormal = saldoNormalMap.get(item.kategoriTujuan);
+    item.saldo = calculateSaldoKategori(
+      item.kategoriNeraca,
+      item.debit,
+      item.kredit,
+      saldoNormal
+    );
   }
 
   // Kas Berjalan di bawah ASET
