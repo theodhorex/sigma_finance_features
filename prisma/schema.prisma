@@ -51,6 +51,14 @@ enum JenisEfek {
   SEKUNDER
 }
 
+enum SumberJurnal {
+  PEMASUKAN
+  PENGELUARAN
+  TRANSFER
+  SALDO_AWAL
+  ADJUSTMENT
+}
+
 // ─── Upload Batch ────────────────────────────────────────
 // Setiap kali user upload 1 file, akan dibuat 1 UploadBatch
 
@@ -257,10 +265,15 @@ model KategoriTujuan {
   id             String         @id @default(uuid())
   nama           String         @unique
   kategoriNeraca NeracaKategori
+  saldoNormal    PosisiMutasi   @default(DEBIT)
+  urutan         Int            @default(0)
   isActive       Boolean        @default(true)
+  isSistem       Boolean        @default(false)
   createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @default(now()) @updatedAt
 
   @@index([kategoriNeraca])
+  @@index([kategoriNeraca, urutan])
 }
 
 // ─── Jurnal Mutasi Neraca (Buku Besar Penyeimbang) ────────
@@ -273,6 +286,7 @@ model JurnalNeraca {
   nominal              Decimal             @db.Decimal(18, 2)
   posisi               PosisiMutasi
   jenisEfek            JenisEfek           @default(UTAMA)
+  sumber               SumberJurnal        @default(ADJUSTMENT)
   deskripsi            String?
 
   pemasukanId          String?
