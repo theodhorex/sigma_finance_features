@@ -4,9 +4,14 @@ import {
   NeracaKategori,
   LogikaPerhitungan,
   PosisiMutasi,
+  SumberJurnal,
   CategorizationRule,
 } from "@prisma/client";
 import type { DraftJurnalNeraca } from "./neraca";
+
+export type DraftJurnalWithSumber = DraftJurnalNeraca & {
+  sumber?: SumberJurnal;
+};
 
 export interface Rule {
   keyword: string;
@@ -149,32 +154,77 @@ export async function fetchActiveRules(type: UploadType): Promise<Categorization
  */
 export function determinePosisiSekunder(
   kategoriNeracaTerdampak: NeracaKategori,
-  logikaPerhitungan: LogikaPerhitungan
+  logikaPerhitungan: LogikaPerhitungan,
+  saldoNormalTerdampak?: PosisiMutasi
 ): PosisiMutasi {
-  if (kategoriNeracaTerdampak === "ASET") {
-    // ASET bertambah di DEBIT, berkurang di KREDIT
+  const effectiveSaldoNormal =
+    saldoNormalTerdampak ??
+    (kategoriNeracaTerdampak === "ASET" ? "DEBIT" : "KREDIT");
+
+  if (effectiveSaldoNormal === "DEBIT") {
+    // Akun bersaldo normal DEBIT bertambah di DEBIT, berkurang di KREDIT
     return logikaPerhitungan === "MENAMBAH_KATEGORI_LAIN" ? "DEBIT" : "KREDIT";
   } else {
-    // LIABILITAS dan EKUITAS bertambah di KREDIT, berkurang di DEBIT
+    // Akun bersaldo normal KREDIT bertambah di KREDIT, berkurang di DEBIT
     return logikaPerhitungan === "MENAMBAH_KATEGORI_LAIN" ? "KREDIT" : "DEBIT";
   }
 }
 
 /**
- * Rumus saldo baku neraca:
- * - ASET = DEBIT - KREDIT
- * - LIABILITAS = KREDIT - DEBIT
- * - EKUITAS = KREDIT - DEBIT
+ * Menghitung saldo murni menurut saldoNormal dari tabel KategoriTujuan:
+ * - DEBIT: debit - kredit
+ * - KREDIT: kredit - debit
+ */
+export function calculateSaldoByNormal(
+  saldoNormal: PosisiMutasi,
+  debit: number,
+  kredit: number
+): number {
+  return saldoNormal === "DEBIT" ? debit - kredit : kredit - debit;
+}
+
+/**
+ * Rumus saldo kategori pada laporan neraca memakai saldoNormal dari tabel KategoriTujuan (bukan hanya pilar):
+ * - Hitung saldo menurut saldoNormal akun:
+ *   - DEBIT = debit - kredit
+ *   - KREDIT = kredit - debit
+ * - Jika akun merupakan kontra-akun terhadap pilar neracanya (misal: Akumulasi Penyusutan Aset Tetap
+ *   di pilar ASET dengan saldoNormal KREDIT), saldo ditampilkan negatif sebagai pengurang aset:
+ *   -(kredit - debit).
  */
 export function calculateSaldoKategori(
   kategoriNeraca: NeracaKategori,
   debit: number,
-  kredit: number
+  kredit: number,
+  saldoNormal?: PosisiMutasi
 ): number {
-  if (kategoriNeraca === "ASET") {
-    return debit - kredit;
+  const effectiveSaldoNormal: PosisiMutasi =
+    saldoNormal ?? (kategoriNeraca === "ASET" ? "DEBIT" : "KREDIT");
+
+  const saldoMenurutNormal = calculateSaldoByNormal(effectiveSaldoNormal, debit, kredit);
+  const pilarNormal: PosisiMutasi = kategoriNeraca === "ASET" ? "DEBIT" : "KREDIT";
+
+  if (effectiveSaldoNormal !== pilarNormal) {
+    return -saldoMenurutNormal;
   }
-  return kredit - debit;
+
+  return saldoMenurutNormal;
+}
+
+export function mapUploadTypeToSumber(uploadType: UploadType): SumberJurnal {
+  switch (uploadType) {
+    case "PEMASUKAN":
+      return "PEMASUKAN";
+    case "PENGELUARAN":
+      return "PENGELUARAN";
+    case "PINDAH_AKUN":
+      return "TRANSFER";
+    case "ASET":
+    case "LIABILITAS":
+      return "SALDO_AWAL";
+    default:
+      return "ADJUSTMENT";
+  }
 }
 
 /**
@@ -186,16 +236,18 @@ export function buildBalancedJurnalEntries(
   nominal: number | { toNumber?: () => number; toString?: () => string },
   tanggal: Date,
   uploadType?: UploadType,
-  deskripsi?: string | null
-): DraftJurnalNeraca[] {
+  deskripsi?: string | null,
+  saldoNormalTerdampak?: PosisiMutasi
+): DraftJurnalWithSumber[] {
   const effectiveType: UploadType = uploadType ?? rule?.type ?? "PENGELUARAN";
   const activeRule = rule ?? createFallbackRule(effectiveType);
 
   const rawNominal = typeof nominal === "number" ? nominal : Number(nominal);
   const cleanNominal = Math.abs(rawNominal);
   const entryDate = tanggal instanceof Date ? tanggal : new Date(tanggal);
+  const sumber = mapUploadTypeToSumber(effectiveType);
 
-  const entries: DraftJurnalNeraca[] = [];
+  const entries: DraftJurnalWithSumber[] = [];
 
   // 1. Entri Efek Utama (Akun Kas Berjalan - pilar ASET)
   // PEMASUKAN menambah kas (DEBIT), PENGELUARAN mengurangi kas (KREDIT)
@@ -208,6 +260,7 @@ export function buildBalancedJurnalEntries(
     nominal: cleanNominal,
     posisi: posisiUtama,
     jenisEfek: "UTAMA",
+    sumber,
     deskripsi: deskripsi ?? null,
     categorizationRuleId: activeRule.id && activeRule.id !== "fallback" ? activeRule.id : null,
   });
@@ -220,7 +273,8 @@ export function buildBalancedJurnalEntries(
   ) {
     const posisiSekunder = determinePosisiSekunder(
       activeRule.kategoriNeracaTerdampak,
-      activeRule.logikaPerhitungan
+      activeRule.logikaPerhitungan,
+      saldoNormalTerdampak
     );
 
     entries.push({
@@ -230,6 +284,7 @@ export function buildBalancedJurnalEntries(
       nominal: cleanNominal,
       posisi: posisiSekunder,
       jenisEfek: "SEKUNDER",
+      sumber,
       deskripsi: deskripsi ?? null,
       categorizationRuleId: activeRule.id && activeRule.id !== "fallback" ? activeRule.id : null,
     });
