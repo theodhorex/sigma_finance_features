@@ -9,16 +9,11 @@ interface LaporanPdfData {
   generatedAt?: string;
   period: { label: string };
   neraca: {
-    asetRingkasan?: {
-      totalUnit: number;
-      totalHargaBeli: number;
-      totalAkumulasiPenyusutan: number;
-      nilaiBuku: number;
-    };
+    aset: { kategori: string; total: number }[];
     totalAset: number;
     liabilitas: { kategori: string; total: number }[];
     totalLiabilitas: number;
-    ekuitas: { labaRugiBerjalan: number; modalPemilik: number };
+    ekuitas: { labaRugiBerjalan: number; labaDitahan: number; modalPemilik: number };
     totalEkuitas: number;
   };
   labaRugi: {
@@ -63,6 +58,10 @@ function generatePDFHtml(data: LaporanPdfData): string {
   const { period, neraca, labaRugi, generatedAt } = data;
   const tglGenerate = generatedAt ? formatGeneratedDate(generatedAt) : formatGeneratedDate(new Date().toISOString());
 
+  const asetRows = neraca.aset && neraca.aset.length > 0
+    ? neraca.aset.map(a => `
+      <tr><td>${escapeHtml(a.kategori)}</td><td class="amount${a.total < 0 ? " red" : ""}">${a.total < 0 ? "-" : ""}${rp(Math.abs(a.total))}</td></tr>`).join("")
+    : '<tr><td colspan="2" style="color:#999;font-style:italic">Belum ada jurnal aset</td></tr>';
   const liabilitasRows = neraca.liabilitas && neraca.liabilitas.length > 0
     ? neraca.liabilitas.map(l => `
       <tr><td>${escapeHtml(l.kategori)}</td><td class="amount">${rp(l.total)}</td></tr>`).join("")
@@ -118,18 +117,7 @@ function generatePDFHtml(data: LaporanPdfData): string {
     <h3>Neraca (Laporan Posisi Keuangan)</h3>
     <table>
       <tr class="subheader"><td colspan="2">ASET</td></tr>
-      <tr>
-        <td>Aset Tetap (Harga Perolehan)</td>
-        <td class="amount">${rp(neraca.asetRingkasan?.totalHargaBeli ?? neraca.totalAset)}</td>
-      </tr>
-      <tr>
-        <td>Akumulasi Penyusutan Aset Tetap</td>
-        <td class="amount red">-${rp(neraca.asetRingkasan?.totalAkumulasiPenyusutan ?? 0)}</td>
-      </tr>
-      <tr style="font-weight:600">
-        <td style="padding-left:8px;">Nilai Buku Bersih (${neraca.asetRingkasan?.totalUnit ?? 0} unit aset)</td>
-        <td class="amount">${rp(neraca.totalAset)}</td>
-      </tr>
+      ${asetRows}
       <tr class="total-row"><td>Total Aset</td><td class="amount">${rp(neraca.totalAset)}</td></tr>
 
       <tr style="height:12px"></tr>
@@ -140,6 +128,7 @@ function generatePDFHtml(data: LaporanPdfData): string {
       <tr style="height:12px"></tr>
       <tr class="subheader"><td colspan="2">EKUITAS</td></tr>
       <tr><td>Modal Pemilik</td><td class="amount">${rp(neraca.ekuitas.modalPemilik)}</td></tr>
+      <tr><td>Laba Ditahan</td><td class="amount ${neraca.ekuitas.labaDitahan >= 0 ? "green" : "red"}">${rp(neraca.ekuitas.labaDitahan)}</td></tr>
       <tr><td>Laba (Rugi) Berjalan</td><td class="amount ${neraca.ekuitas.labaRugiBerjalan >= 0 ? "green" : "red"}">${rp(neraca.ekuitas.labaRugiBerjalan)}</td></tr>
       <tr class="total-row"><td>Total Ekuitas</td><td class="amount">${rp(neraca.totalEkuitas)}</td></tr>
 

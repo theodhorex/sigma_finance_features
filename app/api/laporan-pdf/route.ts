@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { calcNilaiBuku } from "@/lib/depresiasi";
-import { getExchangeRate } from "@/lib/exchangeRate";
+import { buildLaporan } from "@/lib/laporan";
 
+const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+
+/** Format PDF memakai sumber yang sama dengan /api/laporan (JurnalNeraca), hanya bentuknya diringkas. */
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const now = new Date();
@@ -17,86 +18,25 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const range = {
-    gte: new Date(year, month, 1),
-    lte: new Date(year, month + 1, 0, 23, 59, 59, 999),
-  };
-
-  const [pendapatanRows, bebanRows, allAset, activeLiabilitas, usdRate] = await Promise.all([
-    prisma.pemasukan.groupBy({ by: ["liniBisnis"], _sum: { diterima: true }, _count: { id: true }, where: { tanggal: range }, orderBy: { _sum: { diterima: "desc" } } }),
-    prisma.pengeluaran.groupBy({ by: ["kategori"], _sum: { nominal: true }, _count: { id: true }, where: { tanggal: range }, orderBy: { _sum: { nominal: "desc" } } }),
-    prisma.aset.findMany({ select: { hargaBeli: true, nilaiResidu: true, umurEkonomisThn: true, tahunPembelian: true } }),
-    prisma.liabilitas.findMany({
-      where: { tanggal: { lte: range.lte }, sisa: { gt: 0 } },
-      orderBy: [{ kategori: "asc" }, { sisa: "desc" }],
-    }),
-    getExchangeRate("USD", "IDR"),
-  ]);
-
-  const totalPendapatan = pendapatanRows.reduce((s, r) => s + Number(r._sum.diterima ?? 0), 0);
-  const totalBeban = bebanRows.reduce((s, r) => s + Number(r._sum.nominal ?? 0), 0);
-  const labaBersih = totalPendapatan - totalBeban;
-  const targetDate = new Date(year, month + 1, 0, 23, 59, 59, 999);
-
-  let totalHargaBeli = 0;
-  let totalNilaiBuku = 0;
-
-  for (const a of allAset) {
-    const hb = Number(a.hargaBeli);
-    totalHargaBeli += hb;
-    totalNilaiBuku += calcNilaiBuku(
-      hb,
-      a.nilaiResidu ? Number(a.nilaiResidu) : null,
-      a.umurEkonomisThn,
-      a.tahunPembelian,
-      targetDate
-    );
-  }
-
-  const totalAset = totalNilaiBuku;
-  const totalAkumulasiPenyusutan = Math.max(0, totalHargaBeli - totalAset);
-
-  // Ringkas liabilitas per kategori agar tabel proporsional dan tidak kepanjangan
-  const liabilitasKategoriMap = new Map<string, number>();
-  for (const l of activeLiabilitas) {
-    const kat = l.kategori || "Hutang Usaha";
-    const rate = l.mataUang.toUpperCase() === "USD" ? usdRate : 1;
-    const sisa = Number(l.sisa) * rate;
-    liabilitasKategoriMap.set(kat, (liabilitasKategoriMap.get(kat) || 0) + sisa);
-  }
-  const liabilitasKategoriRows = Array.from(liabilitasKategoriMap.entries()).map(([kategori, total]) => ({
-    kategori,
-    total: Math.round(total),
-  }));
-
-  const totalLiabilitas = liabilitasKategoriRows.reduce((s, l) => s + l.total, 0);
-  const totalEkuitas = totalAset - totalLiabilitas;
-  const modalPemilik = totalEkuitas - labaBersih;
-
-  const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+  const lap = await buildLaporan(year, month, "SEMUA");
+  const n = lap.neraca;
 
   return NextResponse.json({
-    generatedAt: new Date().toISOString(),
+    generatedAt: lap.generatedAt,
     period: { year, month, label: `${BULAN[month]} ${year}` },
     neraca: {
-      asetRingkasan: {
-        totalUnit: allAset.length,
-        totalHargaBeli,
-        totalAkumulasiPenyusutan,
-        nilaiBuku: totalAset,
+      aset: n.asetDariJurnal.map((x) => ({ kategori: x.kategoriTujuan, total: Math.round(x.saldo) })),
+      totalAset: n.totalAset,
+      liabilitas: n.liabilitasDariJurnal.map((l) => ({ kategori: l.kategoriTujuan, total: Math.round(l.saldo) })),
+      totalLiabilitas: n.totalLiabilitas,
+      ekuitas: {
+        modalPemilik: n.ekuitas.modalPemilik,
+        labaDitahan: n.ekuitas.labaDitahan,
+        labaRugiBerjalan: n.ekuitas.labaRugiBerjalan,
       },
-      totalAset,
-      liabilitas: liabilitasKategoriRows,
-      totalLiabilitas,
-      ekuitas: { labaRugiBerjalan: labaBersih, modalPemilik },
-      totalEkuitas,
+      totalEkuitas: n.ekuitas.total,
+      isBalanced: n.isBalanced,
     },
-    labaRugi: {
-      pendapatan: pendapatanRows.map(r => ({ label: r.liniBisnis, count: r._count.id, total: Number(r._sum.diterima ?? 0) })),
-      totalPendapatan,
-      beban: bebanRows.map(r => ({ label: r.kategori, count: r._count.id, total: Number(r._sum.nominal ?? 0) })),
-      totalBeban,
-      labaBersih,
-    },
+    labaRugi: lap.labaRugi,
   });
 }

@@ -57,6 +57,7 @@ interface LaporanData {
     totalLiabilitas: number;
     ekuitas: {
       modalPemilik: number;
+      labaDitahan?: number;
       labaRugiBerjalan: number;
       total: number;
     };
@@ -276,6 +277,7 @@ export default function FinancialReport() {
       [""],
       ["EKUITAS"],
       ["Modal Pemilik", "", "", "", String(data.neraca.ekuitas.modalPemilik)],
+      ["Laba Ditahan", "", "", "", String(data.neraca.ekuitas.labaDitahan ?? 0)],
       [
         "Laba (Rugi) Berjalan",
         "",
@@ -517,6 +519,11 @@ export default function FinancialReport() {
             <AmountRow
               label="Modal Pemilik"
               amount={data.neraca.ekuitas.modalPemilik}
+              color="text-purple-300"
+            />
+            <AmountRow
+              label="Laba Ditahan"
+              amount={data.neraca.ekuitas.labaDitahan ?? 0}
               color="text-purple-300"
             />
             <AmountRow
