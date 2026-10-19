@@ -275,18 +275,10 @@ export async function GET(
     });
     for (const a of allAset) {
       const dep = hitungDepresiasiAset(
-        {
-          id: a.id,
-          namaAset: a.namaAset,
-          kode: a.kode,
-          spesifikasi: a.spesifikasi,
-          lokasi: a.lokasi,
-          hargaBeli: Number(a.hargaBeli),
-          nilaiResidu: a.nilaiResidu ? Number(a.nilaiResidu) : null,
-          umurEkonomisThn: a.umurEkonomisThn,
-          tahunPembelian: a.tahunPembelian,
-          keterangan: a.keterangan,
-        },
+        Number(a.hargaBeli),
+        a.nilaiResidu ? Number(a.nilaiResidu) : null,
+        a.umurEkonomisThn,
+        a.tahunPembelian,
         targetCutoff
       );
       if (dep.akumulasiDepresiasi > 0) {
@@ -348,18 +340,10 @@ export async function GET(
     let nilaiBukuAset = 0;
     for (const a of allAset) {
       const dep = hitungDepresiasiAset(
-        {
-          id: a.id,
-          namaAset: a.namaAset,
-          kode: a.kode,
-          spesifikasi: a.spesifikasi,
-          lokasi: a.lokasi,
-          hargaBeli: Number(a.hargaBeli),
-          nilaiResidu: a.nilaiResidu ? Number(a.nilaiResidu) : null,
-          umurEkonomisThn: a.umurEkonomisThn,
-          tahunPembelian: a.tahunPembelian,
-          keterangan: a.keterangan,
-        },
+        Number(a.hargaBeli),
+        a.nilaiResidu ? Number(a.nilaiResidu) : null,
+        a.umurEkonomisThn,
+        a.tahunPembelian,
         targetCutoff
       );
       nilaiBukuAset += dep.nilaiBuku;
