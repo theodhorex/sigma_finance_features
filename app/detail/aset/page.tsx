@@ -169,12 +169,12 @@ export default function DetailAsetPage() {
     <AppShell
       title={
         activeMainTab === "ASET_TETAP"
-          ? "Detail Aset & Depresiasi"
+          ? "Total Aset bersih dan Penyusutan"
           : "Kas Berjalan (Aset Lancar)"
       }
       description={
         activeMainTab === "ASET_TETAP"
-          ? "Daftar inventaris aset tetap, nilai buku terdepresiasi garis lurus, dan status masa manfaat"
+          ? "Daftar inventaris aset tetap, total nilai aset bersih terdepresiasi garis lurus, dan akumulasi penyusutan"
           : "Rincian transaksi kas masuk, kas keluar operasional, mutasi internal, dan saldo kas berjalan"
       }
     >
