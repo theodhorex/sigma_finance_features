@@ -1,6 +1,9 @@
 # Rencana Teknis Langkah 5A-2: Upload Acuan Saldo Awal & Sumber Kebenaran Tunggal Neraca
 
-**Status Dokumen:** Usulan Desain Teknis (Menunggu Keputusan PO — Tanpa Perubahan Kode Implementasi 5A-2)  
+**Status Dokumen:** DIIMPLEMENTASI (19 Okt 2026) dengan rekomendasi dokumen ini sebagai keputusan sementara: B1 (posting penyusutan bulanan), C1 (tolak non-IDR, HTTP 422), saldo kas awal lewat endpoint khusus. Ubah bila PO memutuskan lain.
+**Implementasi:** `lib/saldoAwal.ts` (fungsi murni), `lib/saldoAwalDb.ts`, `POST /api/upload` (ASET/LIABILITAS, param `cutoff`), `POST /api/saldo-awal/rebuild`, `POST|GET /api/saldo-awal/kas`, `POST /api/depresiasi/post`, `/api/laporan` (sumber tunggal JurnalNeraca), `PATCH /api/detail/liabilitas` (jurnal pembayaran).
+**Rekonsiliasi:** file acuan = patokan saldo di cutoff; jurnal SALDO_AWAL hanya mencatat selisih terhadap jurnal transaksi yang sudah ada (menggantikan rumus "replace penuh" di poin (e) agar tidak hitung ganda dengan aset/hutang yang masuk lewat Pemasukan/Pengeluaran).
+**Laba Ditahan lintas bulan (poin d):** DIIMPLEMENTASI (20 Okt 2026) lewat `hitungLabaDitahan` di `lib/laporan.ts`. Lihat `docs/LAPORAN-IMPLEMENTASI.md`.  
 **Prasyarat:** Langkah 5A-1 selesai (model `KategoriTujuan` dengan `saldoNormal`, `JurnalNeraca.sumber`, validasi aturan, dan endpoint rincian transaksi).
 
 ---

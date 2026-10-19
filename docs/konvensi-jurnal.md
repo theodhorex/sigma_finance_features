@@ -99,7 +99,9 @@ Dashboard (`/api/dashboard`) secara tegas memisahkan dua dimensi finansial yang 
 
 ---
 
-## 5. Catatan Penting: Laba Ditahan & Keseimbangan Pasca-Backfill (Syarat Langkah 6)
+## 5. Laba Ditahan & Keseimbangan Pasca-Backfill
+
+> **UPDATE 20 Okt 2026:** Laba Ditahan sudah diimplementasi (`hitungLabaDitahan` di `lib/laporan.ts`; `totalEkuitas = modalPemilik + labaDitahan + labaBersih`). Peringatan di bawah dipertahankan sebagai latar belakang.
 
 > [!WARNING]
 > **Prasyarat Integritas Neraca Pasca-Backfill:**
