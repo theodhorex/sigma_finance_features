@@ -1,5 +1,6 @@
 "use client";
 
+import SaldoAwalPanel from "@/components/SaldoAwalPanel";
 import AppShell from "@/components/AppShell";
 import { useState, useRef, useCallback, useEffect } from "react";
 import {
@@ -253,6 +254,7 @@ export default function PencatatanPage() {
     LIABILITAS: { ...INITIAL_STATE },
   });
 
+  const [cutoff, setCutoff] = useState(""); // YYYY-MM-DD, kosong = hari ini
   const [batches, setBatches] = useState<BatchRecord[]>([]);
   const [loadingBatches, setLoadingBatches] = useState(true);
 
@@ -292,6 +294,7 @@ export default function PencatatanPage() {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("type", type);
+    if ((type === "ASET" || type === "LIABILITAS") && cutoff) formData.append("cutoff", cutoff);
 
     try {
       const res = await fetch("/api/upload", { method: "POST", body: formData });
@@ -383,6 +386,18 @@ export default function PencatatanPage() {
           </span>
         </div>
 
+        <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-gray-400">
+          <label htmlFor="cutoff">Tanggal cutoff saldo awal</label>
+          <input
+            id="cutoff"
+            type="date"
+            value={cutoff}
+            onChange={(e) => setCutoff(e.target.value)}
+            className="rounded-md bg-gray-800 border border-gray-700 px-2 py-1 text-gray-200"
+          />
+          <span>Kosong = hari ini. Upload ulang akan mengganti file acuan dan saldo awal sebelumnya.</span>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {(["ASET", "LIABILITAS"] as UploadType[]).map((type) => (
             <UploadCard
@@ -395,6 +410,8 @@ export default function PencatatanPage() {
             />
           ))}
         </div>
+
+        <SaldoAwalPanel cutoff={cutoff} />
       </div>
 
       {/* ── Upload History ────────────────────────────── */}
