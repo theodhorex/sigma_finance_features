@@ -66,8 +66,8 @@ const CARD_CONFIG = {
     activeBorder: "border-rose-400/40",
   },
   ASET: {
-    label: "Aset",
-    desc: "Kolom: Nama Aset, Kode, Harga Beli, Umur Ekonomis, Nilai Residu...",
+    label: "Aset (Acuan Saldo Awal)",
+    desc: "Dasar besaran awal aset tetap: Nama Aset, Kode, Harga Beli, Umur Ekonomis, Nilai Residu...",
     icon: Boxes,
     color: "text-blue-400",
     border: "border-blue-500",
@@ -75,7 +75,7 @@ const CARD_CONFIG = {
     activeBorder: "border-blue-400/40",
   },
   PINDAH_AKUN: {
-    label: "Pindah Akun (Mutasi Kas)",
+    label: "Transfer (Pindah Akun)",
     desc: "Kolom: Tanggal, Dari Akun, Ke Akun, Nominal, Catatan...",
     icon: ArrowLeftRight,
     color: "text-amber-400",
@@ -84,8 +84,8 @@ const CARD_CONFIG = {
     activeBorder: "border-amber-400/40",
   },
   LIABILITAS: {
-    label: "Liabilitas",
-    desc: "Kolom: Tanggal, Nama, Kategori, Kreditor, Jatuh Tempo, Nominal, Terbayar, Sisa...",
+    label: "Liabilitas (Acuan Saldo Awal)",
+    desc: "Dasar besaran awal liabilitas: Tanggal, Nama, Kategori, Kreditor, Nominal, Terbayar, Sisa...",
     icon: Landmark,
     color: "text-orange-400",
     border: "border-orange-500",
@@ -335,18 +335,66 @@ export default function PencatatanPage() {
       title="Pencatatan Otomatis"
       description="Unggah dokumen keuangan untuk dikategorikan dan disimpan secara otomatis"
     >
-      {/* ── Upload Cards ──────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5 mb-8">
-        {(["PEMASUKAN", "PENGELUARAN", "ASET", "PINDAH_AKUN", "LIABILITAS"] as UploadType[]).map((type) => (
-          <UploadCard
-            key={type}
-            type={type}
-            cardState={cards[type]}
-            onFileChange={handleFileChange}
-            onUpload={handleUpload}
-            onClear={handleClear}
-          />
-        ))}
+      {/* ── 1. File Upload Utama (Pemasukan, Pengeluaran, Transfer) ── */}
+      <div className="mb-6">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h2 className="text-sm font-bold text-white">
+              1. File Upload Utama (Transaksi Operasional)
+            </h2>
+            <p className="text-xs text-gray-400">
+              Terdiri dari Pemasukan, Pengeluaran, dan Transfer (Pindah Akun)
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            Upload Utama
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {(["PEMASUKAN", "PENGELUARAN", "PINDAH_AKUN"] as UploadType[]).map(
+            (type) => (
+              <UploadCard
+                key={type}
+                type={type}
+                cardState={cards[type]}
+                onFileChange={handleFileChange}
+                onUpload={handleUpload}
+                onClear={handleClear}
+              />
+            )
+          )}
+        </div>
+      </div>
+
+      {/* ── 2. File Upload Acuan (Aset & Liabilitas — Dasar Besaran Awal) ── */}
+      <div className="mb-8">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h2 className="text-sm font-bold text-white">
+              2. File Upload Acuan (Dasar Besaran Awal Aset & Liabilitas)
+            </h2>
+            <p className="text-xs text-gray-400">
+              Sebagai dasar berapa besaran awal dari Aset dan Liabilitas yang dimiliki perusahaan
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+            Upload Acuan (Saldo Awal)
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {(["ASET", "LIABILITAS"] as UploadType[]).map((type) => (
+            <UploadCard
+              key={type}
+              type={type}
+              cardState={cards[type]}
+              onFileChange={handleFileChange}
+              onUpload={handleUpload}
+              onClear={handleClear}
+            />
+          ))}
+        </div>
       </div>
 
       {/* ── Upload History ────────────────────────────── */}
@@ -381,13 +429,13 @@ export default function PencatatanPage() {
                     <span className="text-rose-400">Pengeluaran</span>
                   </th>
                   <th className="text-center px-3 py-3 font-medium">
-                    <span className="text-blue-400">Aset</span>
+                    <span className="text-blue-400">Aset (Acuan)</span>
                   </th>
                   <th className="text-center px-3 py-3 font-medium">
-                    <span className="text-amber-400">Pindah Akun</span>
+                    <span className="text-amber-400">Transfer</span>
                   </th>
                   <th className="text-center px-3 py-3 font-medium">
-                    <span className="text-orange-400">Liabilitas</span>
+                    <span className="text-orange-400">Liabilitas (Acuan)</span>
                   </th>
                   <th className="text-center px-3 py-3 text-gray-500 font-medium">Status</th>
                   <th className="text-right px-5 py-3 text-gray-500 font-medium">Diunggah</th>
