@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { LiabilitasStatus } from "@prisma/client";
 import { getExchangeRate } from "@/lib/exchangeRate";
+import { buildBayarLiabilitas } from "@/lib/saldoAwal";
 
 export async function GET(req: NextRequest) {
   try {
@@ -203,6 +204,9 @@ export async function PATCH(req: NextRequest) {
     const newStatus = newSisa <= 0 ? LiabilitasStatus.LUNAS : LiabilitasStatus.SEBAGIAN;
 
     const payDate = tanggalBayar ? new Date(tanggalBayar) : new Date();
+    if (isNaN(payDate.getTime())) {
+      return NextResponse.json({ error: "Tanggal bayar tidak valid." }, { status: 400 });
+    }
     const dayStr = String(payDate.getDate()).padStart(2, "0");
     const monthStr = String(payDate.getMonth() + 1).padStart(2, "0");
     const yearStr = payDate.getFullYear();
@@ -220,14 +224,24 @@ export async function PATCH(req: NextRequest) {
     const existingCatatan = liabilitas.catatan ? liabilitas.catatan.trim() : "";
     const newCatatan = existingCatatan ? `${existingCatatan} ${logEntry}` : logEntry;
 
-    const updated = await prisma.liabilitas.update({
-      where: { id },
-      data: {
-        terbayar: newTerbayar,
-        sisa: newSisa,
-        status: newStatus,
-        catatan: newCatatan,
-      },
+    // Pembayaran = Dr Hutang / Cr Kas Berjalan, supaya neraca (sumber tunggal: JurnalNeraca) ikut berubah.
+    // Hanya IDR; liabilitas non-IDR lama tidak punya jurnal pembukaan sehingga tidak dijurnal.
+    const updated = await prisma.$transaction(async (tx) => {
+      const u = await tx.liabilitas.update({
+        where: { id },
+        data: {
+          terbayar: newTerbayar,
+          sisa: newSisa,
+          status: newStatus,
+          catatan: newCatatan,
+        },
+      });
+      if (liabilitas.mataUang.toUpperCase() === "IDR") {
+        await tx.jurnalNeraca.createMany({
+          data: buildBayarLiabilitas(liabilitas.kategori, amount, payDate, liabilitas.nama),
+        });
+      }
+      return u;
     });
 
     return NextResponse.json({

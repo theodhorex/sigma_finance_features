@@ -21,6 +21,11 @@ import {
   SumberJurnal,
   UploadType,
 } from "@prisma/client";
+import {
+  parseCutoff,
+  terapkanSaldoAwalAset,
+  terapkanSaldoAwalLiabilitas,
+} from "@/lib/saldoAwalDb";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_MIMES = [
@@ -107,6 +112,15 @@ export async function POST(req: NextRequest) {
       normalizedInputType === "TRANSFER"
         ? "PINDAH_AKUN"
         : (normalizedInputType as UploadType);
+
+    // Tanggal cutoff saldo awal (hanya dipakai untuk file acuan ASET / LIABILITAS)
+    const cutoff = parseCutoff(formData.get("cutoff") as string | null);
+    if (!cutoff) {
+      return NextResponse.json(
+        { error: "Format cutoff tidak valid. Gunakan YYYY-MM-DD." },
+        { status: 400 }
+      );
+    }
 
     // Sanitasi nama file
     const safeFilename = file.name.replace(/[^a-zA-Z0-9._\-\s]/g, "_").slice(0, 255);
@@ -331,10 +345,14 @@ export async function POST(req: NextRequest) {
       const rows = parseAset(buffer);
       totalRows = rows.length;
 
+      // File acuan bersifat "ganti": batch ASET sebelumnya dihapus (cascade ke Aset),
+      // lalu jurnal pembukaan SALDO_AWAL dibangun ulang dari data terbaru.
       await prisma.$transaction(async (tx) => {
+        await tx.uploadBatch.deleteMany({ where: { type: "ASET", id: { not: batch.id } } });
         await tx.aset.createMany({
           data: rows.map((r) => ({ ...r, uploadBatchId: batch.id })),
         });
+        await terapkanSaldoAwalAset(tx, cutoff);
         await tx.uploadBatch.update({
           where: { id: batch.id },
           data: { status: "PROCESSED", totalRows },
@@ -393,10 +411,34 @@ export async function POST(req: NextRequest) {
         return r;
       });
 
+      // Validasi fail-fast: mata uang harus IDR dan kategori harus terdaftar di pilar LIABILITAS
+      const kategoriLia = await prisma.kategoriTujuan.findMany({
+        where: { kategoriNeraca: "LIABILITAS", isActive: true },
+        select: { nama: true },
+      });
+      const validNama = new Set(kategoriLia.map((k) => k.nama));
+      const bermasalah: string[] = [];
+      enriched.forEach((r, i) => {
+        if (r.mataUang.trim().toUpperCase() !== "IDR") {
+          bermasalah.push(`Baris ${i + 1}: mata uang ${r.mataUang} (acuan saldo awal harus IDR)`);
+        } else if (!validNama.has(r.kategori.trim())) {
+          bermasalah.push(`Baris ${i + 1}: kategori "${r.kategori}" tidak terdaftar di Kategori Tujuan aktif pilar LIABILITAS`);
+        }
+      });
+      if (bermasalah.length > 0) {
+        await prisma.uploadBatch.update({ where: { id: batch.id }, data: { status: "FAILED" } });
+        return NextResponse.json(
+          { error: `File acuan liabilitas ditolak. ${bermasalah.join("; ")}.` },
+          { status: 422 }
+        );
+      }
+
       await prisma.$transaction(async (tx) => {
+        await tx.uploadBatch.deleteMany({ where: { type: "LIABILITAS", id: { not: batch.id } } });
         await tx.liabilitas.createMany({
           data: enriched.map((r) => ({ ...r, uploadBatchId: batch.id })),
         });
+        await terapkanSaldoAwalLiabilitas(tx, cutoff);
         await tx.uploadBatch.update({
           where: { id: batch.id },
           data: { status: "PROCESSED", totalRows },

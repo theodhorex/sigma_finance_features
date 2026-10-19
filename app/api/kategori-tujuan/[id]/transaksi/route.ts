@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { calculateSaldoByNormal, calculateSaldoKategori } from "@/lib/categorize";
-import { hitungDepresiasiAset } from "@/lib/depresiasi";
 import { getExchangeRate } from "@/lib/exchangeRate";
 import { PosisiMutasi } from "@prisma/client";
 
@@ -187,7 +186,6 @@ export async function GET(
   const extraItems: RincianTransaksiItem[] = [];
   let extraDebit = 0;
   let extraKredit = 0;
-  const targetCutoff = dateFilter?.lte ?? new Date();
   const namaLower = kategori.nama.trim().toLowerCase();
 
   if (namaLower === "kas berjalan") {
@@ -244,145 +242,8 @@ export async function GET(
         jenisEfek: "UTAMA",
       });
     }
-  } else if (namaLower === "aset tetap") {
-    const allAset = await prisma.aset.findMany({
-      where: dateFilter
-        ? {
-            OR: [
-              { tahunPembelian: { lte: dateFilter.lte } },
-              { tahunPembelian: null },
-            ],
-          }
-        : undefined,
-      orderBy: [{ tahunPembelian: "desc" }, { namaAset: "asc" }],
-    });
-    for (const a of allAset) {
-      const nom = Number(a.hargaBeli);
-      extraDebit += nom;
-      extraItems.push({
-        id: `aset-${a.id}`,
-        tanggal: a.tahunPembelian ?? a.createdAt,
-        deskripsi: `[Acuan Aset] ${a.namaAset}${a.kode ? ` (${a.kode})` : ""}${a.lokasi ? ` — ${a.lokasi}` : ""}`,
-        nominal: nom,
-        posisi: "DEBIT",
-        sumber: "SALDO_AWAL",
-        jenisEfek: "UTAMA",
-      });
-    }
-  } else if (namaLower === "akumulasi penyusutan aset tetap") {
-    const allAset = await prisma.aset.findMany({
-      orderBy: [{ tahunPembelian: "desc" }, { namaAset: "asc" }],
-    });
-    for (const a of allAset) {
-      const dep = hitungDepresiasiAset(
-        Number(a.hargaBeli),
-        a.nilaiResidu ? Number(a.nilaiResidu) : null,
-        a.umurEkonomisThn,
-        a.tahunPembelian,
-        targetCutoff
-      );
-      if (dep.akumulasiDepresiasi > 0) {
-        extraKredit += dep.akumulasiDepresiasi;
-        extraItems.push({
-          id: `dep-${a.id}`,
-          tanggal: a.tahunPembelian ?? a.createdAt,
-          deskripsi: `Penyusutan: ${a.namaAset} (${dep.bulanTerpakai} bln terpakai)`,
-          nominal: dep.akumulasiDepresiasi,
-          posisi: "KREDIT",
-          sumber: "SALDO_AWAL",
-          jenisEfek: "SEKUNDER",
-        });
-      }
-    }
-  } else if (kategori.kategoriNeraca === "LIABILITAS") {
-    // Cocokkan dengan tabel Liabilitas acuan berdasarkan nama kategori (atau tampilkan Hutang Operasional/Pajak di Hutang Usaha bila sesuai)
-    const allLia = await prisma.liabilitas.findMany({
-      where: {
-        sisa: { gt: 0 },
-        ...(dateFilter ? { tanggal: { lte: dateFilter.lte } } : {}),
-      },
-      orderBy: { tanggal: "desc" },
-    });
-    const hasUsd = allLia.some((l) => l.mataUang.toUpperCase() === "USD");
-    const usdRate = hasUsd ? await getExchangeRate("USD", "IDR") : 15500;
-
-    for (const l of allLia) {
-      const katLia = l.kategori.trim().toLowerCase();
-      const isMatch =
-        katLia === namaLower ||
-        (namaLower === "hutang usaha" &&
-          katLia !== "hutang bank" &&
-          katLia !== "hutang perorangan" &&
-          ["hutang usaha", "hutang operasional", "hutang pajak", "lainnya"].includes(katLia));
-      if (isMatch) {
-        const rate = l.mataUang.toUpperCase() === "USD" ? usdRate : 1;
-        const nom = Number(l.sisa) * rate;
-        extraKredit += nom;
-        extraItems.push({
-          id: `lia-${l.id}`,
-          tanggal: l.tanggal,
-          deskripsi: `[Acuan Liabilitas] ${l.nama}${l.pihakPemberi ? ` — ${l.pihakPemberi}` : ""} (${l.kategori})`,
-          nominal: nom,
-          posisi: "KREDIT",
-          sumber: "SALDO_AWAL",
-          jenisEfek: "UTAMA",
-        });
-      }
-    }
-  } else if (namaLower === "modal pemilik") {
-    const [allAset, allLia] = await Promise.all([
-      prisma.aset.findMany(),
-      prisma.liabilitas.findMany({ where: { sisa: { gt: 0 } } }),
-    ]);
-    const hasUsd = allLia.some((l) => l.mataUang.toUpperCase() === "USD");
-    const usdRate = hasUsd ? await getExchangeRate("USD", "IDR") : 15500;
-
-    let nilaiBukuAset = 0;
-    for (const a of allAset) {
-      const dep = hitungDepresiasiAset(
-        Number(a.hargaBeli),
-        a.nilaiResidu ? Number(a.nilaiResidu) : null,
-        a.umurEkonomisThn,
-        a.tahunPembelian,
-        targetCutoff
-      );
-      nilaiBukuAset += dep.nilaiBuku;
-    }
-
-    let totalLia = 0;
-    for (const l of allLia) {
-      const rate = l.mataUang.toUpperCase() === "USD" ? usdRate : 1;
-      totalLia += Number(l.sisa) * rate;
-    }
-
-    const modalAwalAcuan = nilaiBukuAset - totalLia;
-    if (modalAwalAcuan !== 0) {
-      if (modalAwalAcuan >= 0) {
-        extraKredit += modalAwalAcuan;
-        extraItems.push({
-          id: "modal-awal-acuan",
-          tanggal: targetCutoff,
-          deskripsi:
-            "[Saldo Awal Acuan] Selisih Nilai Buku Aset Acuan dikurangi Sisa Liabilitas Acuan",
-          nominal: modalAwalAcuan,
-          posisi: "KREDIT",
-          sumber: "SALDO_AWAL",
-          jenisEfek: "UTAMA",
-        });
-      } else {
-        extraDebit += Math.abs(modalAwalAcuan);
-        extraItems.push({
-          id: "modal-awal-acuan",
-          tanggal: targetCutoff,
-          deskripsi:
-            "[Saldo Awal Acuan] Defisit Awal (Sisa Liabilitas Acuan melebihi Nilai Buku Aset Acuan)",
-          nominal: Math.abs(modalAwalAcuan),
-          posisi: "DEBIT",
-          sumber: "SALDO_AWAL",
-          jenisEfek: "UTAMA",
-        });
-      }
-    }
+    // Aset Tetap, Akumulasi Penyusutan, Hutang, dan Modal Pemilik tidak disintesis dari tabel acuan:
+    // saldo awalnya sudah tercatat sebagai jurnal SALDO_AWAL dan tampil di rincian jurnal.
   } else if (isReadOnlyLabaBerjalanName(namaLower)) {
     // Laba (Rugi) Berjalan: rincian pendapatan operasional vs beban operasional
     const jurnalSekunder = await prisma.jurnalNeraca.findMany({

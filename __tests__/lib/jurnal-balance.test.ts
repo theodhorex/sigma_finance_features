@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import {
-  determinePosisiSekunder,
   buildBalancedJurnalEntries,
   calculateSaldoKategori,
 } from "@/lib/categorize";
@@ -425,7 +424,13 @@ describe("Aturan Konvensi Jurnal Neraca Ganda & Keseimbangan Debit/Kredit", () =
         { kategoriNeraca: "ASET", kategoriTujuan: "Kas Berjalan", posisi: "DEBIT", nominal: 150000000 },
         { kategoriNeraca: "ASET", kategoriTujuan: "Kas Berjalan", posisi: "KREDIT", nominal: 15000000 },
       ];
-      const jurnalsPeriodeKosong: any[] = [];
+      const jurnalsPeriodeKosong: {
+        kategoriNeraca: string;
+        kategoriTujuan: string;
+        posisi: string;
+        jenisEfek: string;
+        nominal: number;
+      }[] = [];
 
       const res = computeArusKas(jurnalsPeriodeKosong, jurnalsKumulatifSebelumnya);
 

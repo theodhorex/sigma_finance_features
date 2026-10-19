@@ -5,7 +5,6 @@ import {
   GET as kategoriGet,
   POST as kategoriPost,
   PATCH as kategoriPatch,
-  DELETE as kategoriDelete,
 } from "@/app/api/kategori-tujuan/route";
 import {
   PATCH as kategoriIdPatch,
