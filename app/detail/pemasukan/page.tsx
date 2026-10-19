@@ -4,6 +4,7 @@ import AppShell from "@/components/AppShell";
 import Link from "next/link";
 import SearchBar from "@/components/SearchBar";
 import { useState, useEffect, useCallback } from "react";
+import { useResetOnChange } from "@/lib/useResetOnChange";
 import {
   ChevronDown, ChevronLeft, ChevronRight,
   Loader2, TrendingUp, X,
@@ -125,9 +126,12 @@ export default function DetailPemasukanPage() {
     }
   }, [year, month, page, liniBisnis, akunTujuan, mataUang, search]);
 
-  // Reset page kalau filter berubah
-  useEffect(() => { setPage(1); }, [year, month, liniBisnis, akunTujuan, mataUang, search]);
-  useEffect(() => { fetchData(); }, [fetchData]);
+  // Reset page kalau filter berubah (dijalankan saat render, bukan efek — hindari cascading render)
+  useResetOnChange([year, month, liniBisnis, akunTujuan, mataUang, search], () => setPage(1));
+
+  // Fetch data dari API — perlu tetap di useEffect (bukan compile-time derivable). Migrasi ke SWR/TanStack Query adalah perbaikan arsitektural yang didokumentasikan Next.js untuk benar-benar menghilangkan warning ini; disuppress untuk sementara.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { fetchData(); }, [year, month, page, liniBisnis, akunTujuan, mataUang, search, fetchData]);
 
   const hasActiveFilter = liniBisnis || akunTujuan || mataUang || search;
 
@@ -230,15 +234,15 @@ export default function DetailPemasukanPage() {
       {meta && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
           {[
-            { label: "Total Ditagihkan", value: meta.totalInvoiced, color: "text-gray-300",   border: "border-[#1e293b]" },
-            { label: "Total Diterima",   value: meta.totalDiterima, color: "text-emerald-400", border: "border-emerald-400/20" },
-            { label: "Total Sisa",       value: meta.totalSisa,     color: "text-rose-400",    border: "border-rose-400/20" },
-            { label: "Transaksi",        value: meta.total,         color: "text-blue-400",    border: "border-blue-400/20", isCount: true },
+            { label: "Total Ditagihkan", value: meta.totalInvoiced, color: "text-gray-300",   border: "border-[#1e293b]",    isCount: false },
+            { label: "Total Diterima",   value: meta.totalDiterima, color: "text-emerald-400", border: "border-emerald-400/20", isCount: false },
+            { label: "Total Sisa",       value: meta.totalSisa,     color: "text-rose-400",    border: "border-rose-400/20",    isCount: false },
+            { label: "Transaksi",        value: meta.total,         color: "text-blue-400",    border: "border-blue-400/20",    isCount: true },
           ].map((c) => (
             <div key={c.label} className={`bg-[#111823] border ${c.border} rounded-xl p-4`}>
               <p className="text-xs text-gray-500 mb-1">{c.label}</p>
               <p className={`text-lg font-bold ${c.color}`}>
-                {(c as any).isCount ? `${c.value}x` : formatRp(c.value as number)}
+                {c.isCount ? `${c.value}x` : formatRp(c.value as number)}
               </p>
             </div>
           ))}

@@ -4,6 +4,7 @@ import AppShell from "@/components/AppShell";
 import Link from "next/link";
 import SearchBar from "@/components/SearchBar";
 import { useState, useEffect, useCallback } from "react";
+import { useResetOnChange } from "@/lib/useResetOnChange";
 import {
   ChevronDown, ChevronLeft, ChevronRight,
   Loader2, TrendingDown, X,
@@ -110,8 +111,11 @@ export default function DetailPengeluaranPage() {
       setLoading(false); }
   }, [year, month, page, kategori, sumberAkun, mataUang, search]);
 
-  useEffect(() => { setPage(1); }, [year, month, kategori, sumberAkun, mataUang, search]);
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useResetOnChange([year, month, kategori, sumberAkun, mataUang, search], () => setPage(1));
+
+  // Fetch data dari API — perlu tetap di useEffect (bukan compile-time derivable). Migrasi ke SWR/TanStack Query adalah perbaikan arsitektural yang didokumentasikan Next.js untuk benar-benar menghilangkan warning ini; disuppress untuk sementara.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { fetchData(); }, [year, month, page, kategori, sumberAkun, mataUang, search, fetchData]);
 
   const hasFilter = kategori || sumberAkun || mataUang || search;
 

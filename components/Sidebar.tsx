@@ -92,7 +92,9 @@ export default function Sidebar() {
     }
   }, []);
 
+  // Fetch data dari API — perlu tetap di useEffect (bukan compile-time derivable). Migrasi ke SWR/TanStack Query adalah perbaikan arsitektural yang didokumentasikan Next.js untuk benar-benar menghilangkan warning ini; disuppress untuk sementara.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadKategori();
     const handler = () => loadKategori();
     window.addEventListener("kategori-tujuan-updated", handler);

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Search, X, Loader2 } from "lucide-react";
+import { useResetOnChange } from "@/lib/useResetOnChange";
 
 interface Props {
   /** URL prefix untuk fetch suggest, cth: "/api/detail/pemasukan" */
@@ -31,8 +32,8 @@ export default function SearchBar({
 
   const extraParamsKey = useMemo(() => JSON.stringify(extraParams), [extraParams]);
 
-  // Sync eksternal value → input
-  useEffect(() => { setInputVal(value); }, [value]);
+  // Sync eksternal value → input (dijalankan saat render, bukan efek — hindari cascading render)
+  useResetOnChange([value], () => setInputVal(value));
 
   // Klik di luar → tutup dropdown
   useEffect(() => {
@@ -59,6 +60,9 @@ export default function SearchBar({
     } finally {
       setLoading(false);
     }
+    // extraParamsKey (JSON string) adalah representasi stabil dari extraParams, dipakai
+    // sebagai dependency supaya callback tidak dibuat ulang tiap render karena object literal baru.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [suggestUrl, extraParamsKey]);
 
   function handleInput(v: string) {
@@ -141,7 +145,7 @@ export default function SearchBar({
               onMouseDown={(e) => { e.preventDefault(); onChange(inputVal); setOpen(false); }}
               className={`text-[10px] text-${accentColor}-400 hover:underline`}
             >
-              Cari "{inputVal}" →
+              Cari &quot;{inputVal}&quot; →
             </button>
           </div>
         </div>

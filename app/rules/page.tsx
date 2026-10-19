@@ -175,7 +175,9 @@ export default function RulesPage() {
     }
   }, []);
 
+  // Fetch data dari API — perlu tetap di useEffect (bukan compile-time derivable). Migrasi ke SWR/TanStack Query adalah perbaikan arsitektural yang didokumentasikan Next.js untuk benar-benar menghilangkan warning ini; disuppress untuk sementara.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchData();
   }, [fetchData]);
 
@@ -198,45 +200,38 @@ export default function RulesPage() {
       )
   );
 
-  // Pastikan pilihan dropdown kategoriTujuan tetap sinkron saat pilar berubah
-  useEffect(() => {
-    if (selectableKategoriUtama.length > 0) {
-      const exists = selectableKategoriUtama.some(
-        (k) => k.nama === form.kategoriTujuan
+  // Pastikan pilihan dropdown kategoriTujuan tetap sinkron saat pilar berubah.
+  // Dihitung & diterapkan saat render (bukan di useEffect): setiap panggilan setForm
+  // dibungkus kondisi `!exists`, sehingga begitu diterapkan kondisinya langsung false
+  // pada render berikutnya (tidak ada infinite loop), sesuai pola resmi React untuk
+  // "menyesuaikan state ketika sebuah prop berubah" (https://react.dev/learn/you-might-not-need-an-effect).
+  if (selectableKategoriUtama.length > 0) {
+    const exists = selectableKategoriUtama.some(
+      (k) => k.nama === form.kategoriTujuan
+    );
+    if (!exists) {
+      setForm((f) => ({
+        ...f,
+        kategoriTujuan: selectableKategoriUtama[0].nama,
+      }));
+    }
+  }
+
+  if (form.logikaPerhitungan !== "TIDAK_BERPENGARUH") {
+    if (selectableKategoriTerdampak.length > 0) {
+      const existsTerdampak = selectableKategoriTerdampak.some(
+        (k) => k.nama === form.kategoriTujuanTerdampak
       );
-      if (!exists) {
+      if (!existsTerdampak) {
         setForm((f) => ({
           ...f,
-          kategoriTujuan: selectableKategoriUtama[0].nama,
+          kategoriTujuanTerdampak: selectableKategoriTerdampak[0].nama,
         }));
       }
+    } else if (form.kategoriTujuanTerdampak !== "") {
+      setForm((f) => ({ ...f, kategoriTujuanTerdampak: "" }));
     }
-  }, [form.kategoriNeraca, selectableKategoriUtama, form.kategoriTujuan]);
-
-  useEffect(() => {
-    if (form.logikaPerhitungan !== "TIDAK_BERPENGARUH") {
-      if (selectableKategoriTerdampak.length > 0) {
-        const exists = selectableKategoriTerdampak.some(
-          (k) => k.nama === form.kategoriTujuanTerdampak
-        );
-        if (!exists) {
-          setForm((f) => ({
-            ...f,
-            kategoriTujuanTerdampak: selectableKategoriTerdampak[0].nama,
-          }));
-        }
-      } else if (form.kategoriTujuanTerdampak !== "") {
-        setForm((f) => ({ ...f, kategoriTujuanTerdampak: "" }));
-      }
-    }
-  }, [
-    form.logikaPerhitungan,
-    form.kategoriNeracaTerdampak,
-    form.kategoriNeraca,
-    form.kategoriTujuan,
-    selectableKategoriTerdampak,
-    form.kategoriTujuanTerdampak,
-  ]);
+  }
 
   const resetForm = () => {
     setEditingRuleId(null);

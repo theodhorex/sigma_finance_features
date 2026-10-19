@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { X, Loader2, Sparkles, AlertCircle, CheckCircle2, Calculator } from "lucide-react";
 import { hitungDepresiasiAset } from "@/lib/depresiasi";
+import { useResetOnChange } from "@/lib/useResetOnChange";
 
 export interface AsetRowData {
   id: string;
@@ -52,7 +53,9 @@ export default function EditAsetModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Reset form saat modal dibuka/aset berganti — dijalankan saat render (bukan efek),
+  // dibungkus kondisi `changed` sehingga tidak menimpa input pengguna di render berikutnya.
+  useResetOnChange([aset, isOpen], () => {
     if (aset && isOpen) {
       setNamaAset(aset.namaAset || "");
       setKode(aset.kode || "");
@@ -84,7 +87,7 @@ export default function EditAsetModal({
       setCatatanEdit("");
       setError(null);
     }
-  }, [aset, isOpen]);
+  });
 
   if (!isOpen || !aset) return null;
 

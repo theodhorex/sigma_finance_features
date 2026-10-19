@@ -31,12 +31,25 @@ function formatRp(val: number) {
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(val);
 }
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+interface TooltipPayloadItem {
+  dataKey: string;
+  name: string;
+  value: number;
+  color: string;
+}
+
+interface CustomTooltipProps {
+  active?: boolean;
+  payload?: TooltipPayloadItem[];
+  label?: string;
+}
+
+const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-[#1a222f] border border-[#2d3b50] rounded-xl p-3 text-xs shadow-xl">
       <p className="text-gray-300 font-semibold mb-2">{label}</p>
-      {payload.map((p: any) => (
+      {payload.map((p) => (
         <div key={p.dataKey} className="flex items-center justify-between gap-6 py-0.5">
           <span style={{ color: p.color }}>{p.name}</span>
           <span className="font-medium text-white">{formatRp(p.value)}</span>
@@ -67,6 +80,8 @@ export default function FinancialChart() {
     }
   }, [mode, year, month]);
 
+  // Fetch data dari API — perlu tetap di useEffect (bukan compile-time derivable). Migrasi ke SWR/TanStack Query adalah perbaikan arsitektural yang didokumentasikan Next.js untuk benar-benar menghilangkan warning ini; disuppress untuk sementara.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const totalPemasukan = data.reduce((s, d) => s + d.pemasukan, 0);
