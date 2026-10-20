@@ -20,11 +20,22 @@ const TITLES: Record<string, [string, string]> = {
   "/": ["Dashboard", "Ringkasan keuangan dan aktivitas terkini"],
 };
 
+const PILAR_LABEL: Record<string, string> = { aset: "Aset", liabilitas: "Liabilitas", ekuitas: "Ekuitas" };
+const titleCase = (slug: string) => slug.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+
+/** Judul bar atas untuk rute di luar MENU: /liabilitas, /aset/<slug>, /neraca/<pilar>. */
+function routeTitle(pathname: string): string {
+  const [first, second] = pathname.split("/").filter(Boolean);
+  if (first === "neraca" && second && PILAR_LABEL[second]) return `Neraca ${PILAR_LABEL[second]}`;
+  if (first && PILAR_LABEL[first]) return second ? `${PILAR_LABEL[first]} · ${titleCase(second)}` : PILAR_LABEL[first];
+  return "SIGMA";
+}
+
 export default function AppShell({ nav, children }: { nav: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const [title, subtitle] = TITLES[pathname] ?? [
-    MENU.find((m) => m.href === pathname)?.label ?? "SIGMA",
+    MENU.find((m) => m.href === pathname)?.label ?? routeTitle(pathname),
     "",
   ];
 
