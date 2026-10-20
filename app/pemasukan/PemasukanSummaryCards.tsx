@@ -1,12 +1,12 @@
-import { formatRupiah } from "@/lib/format";
 import type { PemasukanMeta } from "@/lib/types/pemasukan";
+import ListSummaryCards, { type SummaryCardItem } from "@/app/components/list/ListSummaryCards";
 
 interface Props {
   meta: PemasukanMeta;
 }
 
 export default function PemasukanSummaryCards({ meta }: Props) {
-  const cards = [
+  const cards: SummaryCardItem[] = [
     {
       title: "Total Ditagihkan",
       amount: meta.totalInvoiced,
@@ -30,22 +30,5 @@ export default function PemasukanSummaryCards({ meta }: Props) {
     },
   ];
 
-  return (
-    <section aria-label="Ringkasan Pemasukan" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      {cards.map((c) => (
-        <article
-          key={c.title}
-          className={`flex min-w-0 flex-col rounded-[var(--radius-card)] border p-5 shadow-[var(--shadow-card)] ${c.border}`}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <h2 className="text-sm font-semibold">{c.title}</h2>
-          </div>
-          <p className={`mt-3 text-2xl font-bold tracking-tight tabular-nums ${c.textCls}`}>
-            {formatRupiah(c.amount)}
-          </p>
-          <p className="mt-2 text-xs text-muted">{c.sub}</p>
-        </article>
-      ))}
-    </section>
-  );
+  return <ListSummaryCards cards={cards} ariaLabel="Ringkasan Pemasukan" gridCols="sm:grid-cols-3" />;
 }
