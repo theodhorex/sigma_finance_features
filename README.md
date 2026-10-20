@@ -101,6 +101,7 @@ Catatan: `pnpm build` memerlukan database yang terjangkau, karena beberapa route
 - Dashboard dan Pencatatan dibangun ulang dengan Server Components dan Client Components seperlunya.
 - Agregasi dilakukan di SQL, bukan di JavaScript.
 - Grafik memakai Recharts dengan pembaruan otomatis.
+- Antarmuka dipoles: token desain bersama, kontras teks sesuai WCAG AA, skip link, tabel dengan header sticky dan hint geser, layout responsif tanpa overflow horizontal. Audit otomatis axe-core tidak menemukan pelanggaran pada halaman yang diuji (Dashboard dan Pencatatan, mode gelap dan terang).
 - Tes otomatis (60 tes: kategorisasi, jurnal, penyusutan, parser, upload, ETag, polling, format).
 
 **Proses**
