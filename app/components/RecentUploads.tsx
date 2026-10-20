@@ -24,9 +24,14 @@ export default function RecentUploads({ items }: { items: RecentUpload[] }) {
         <p role="status" className="card-body text-sm text-muted">Belum ada upload.</p>
       ) : (
         <>
-          <p className="scroll-hint">Geser tabel ke samping untuk melihat semua kolom →</p>
-          <div className="table-wrap mt-2 rounded-b-[var(--radius-card)]" tabIndex={0} role="region" aria-label="Tabel riwayat upload terakhir">
-            <table className="tbl min-w-[760px]">
+          <div className="table-wrap table-wrap-y mt-2 rounded-b-[var(--radius-card)]" tabIndex={0} role="region" aria-label="Tabel riwayat upload terakhir">
+            <table className="tbl tbl-fit">
+              <colgroup>
+                <col />
+                {COLS.map((c) => <col key={c.key} className="w-[6.5rem]" />)}
+                <col className="w-[7rem]" />
+                <col className="w-[9.5rem]" />
+              </colgroup>
               <thead>
                 <tr>
                   <th scope="col" className="pl-5!">File</th>
@@ -38,7 +43,7 @@ export default function RecentUploads({ items }: { items: RecentUpload[] }) {
               <tbody>
                 {items.map((u) => (
                   <tr key={u.id}>
-                    <th scope="row" className="max-w-[200px] truncate pl-5!" title={u.fileName}>{u.fileName}</th>
+                    <th scope="row" className="truncate pl-5!" title={u.fileName}>{u.fileName}</th>
                     {COLS.map((c) => {
                       const n = u.rows[c.key];
                       return (
