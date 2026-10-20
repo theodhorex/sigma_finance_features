@@ -1,155 +1,173 @@
 # SIGMA Finance (v2)
 
-Sistem Informasi Manajerial & Administrasi keuangan internal Ichibot: mencatat pemasukan, pengeluaran, aset, pindah akun, dan liabilitas dari file spreadsheet, lalu menyajikan dashboard, Laba Rugi, dan Neraca.
+Management information and administration system for Ichibot's internal finances: it records income, expenses, assets, account transfers, and liabilities from spreadsheet files, then presents a dashboard, Profit & Loss, and a Balance Sheet.
 
-Versi 2 adalah penulisan ulang dari proyek `sigma_finance` sebelumnya: struktur data dibersihkan, logika akuntansi dibuat seimbang (double-entry), dan antarmuka dibangun ulang. Data lama dapat diimpor ke skema baru.
+Version 2 is a rewrite of the earlier `sigma_finance` project: the data structure was cleaned up, the accounting logic was made balanced (double-entry), and the interface was rebuilt. Data from the old system can be imported into the new schema.
 
-> Status: **v2 sedang dikembangkan** (branch `v2`). Dashboard, halaman Pencatatan, dan API sudah berjalan; halaman lain masih direncanakan (lihat [Rencana pengembangan](#rencana-pengembangan)).
+> Status: **v2 is under development** (branch `v2`). The dashboard, Recording (upload) page, data pages (Income, Expenses, Net Assets, Account Transfers, Liabilities), Category Rules, Balance Sheet pages, and the API are working. The remaining items are listed under [Known limitations](#known-limitations) and [Roadmap](#roadmap).
 
-## Teknologi
+## Tech stack
 
-| Lapisan | Pilihan |
+| Layer | Choice |
 |---|---|
 | Framework | Next.js 16.4 (App Router, `cacheComponents`), React 19.3 |
-| Bahasa & gaya | TypeScript, Tailwind CSS 4 |
-| Database | MySQL / MariaDB lewat Prisma 7.10.1 + `@prisma/adapter-mariadb` |
-| Grafik | Recharts 3.10 |
-| Impor file | CSV (parser sendiri) dan XLSX/XLS (`xlsx`) |
-| Tes | Vitest |
-| Paket | pnpm |
+| Language & styling | TypeScript, Tailwind CSS 4 |
+| Database | MySQL / MariaDB via Prisma 7.10.1 + `@prisma/adapter-mariadb` |
+| Charts | Recharts 3.10 |
+| File import | CSV (custom parser) and XLSX/XLS (`xlsx`) |
+| Tests | Vitest |
+| Package manager | pnpm |
 
-> Next.js versi ini memiliki perubahan yang tidak sama dengan versi lama. Baca panduan di `node_modules/next/dist/docs/` sebelum mengubah kode (lihat `AGENTS.md`).
+> This Next.js version has changes that differ from older versions. Read the guides in `node_modules/next/dist/docs/` before changing code (see `AGENTS.md`).
 
-## Memulai
+## Getting started
 
-Prasyarat: Node.js, pnpm, dan server MySQL/MariaDB yang berjalan.
+Prerequisites: Node.js, pnpm, and a running MySQL/MariaDB server.
 
 ```bash
 pnpm install
-cp .env.example .env        # isi DATABASE_URL, jangan di-commit
-pnpm prisma migrate deploy  # membuat tabel
-pnpm db:seed                # kategori tujuan awal
+cp .env.example .env        # fill in DATABASE_URL, do not commit it
+pnpm prisma migrate deploy  # create the tables
+pnpm db:seed                # initial target categories
 pnpm dev                    # http://localhost:3000
 ```
 
-Opsional, untuk memindahkan data dari database sistem lama (hanya dibaca, tidak diubah; atur sumbernya di `scripts/import-legacy.ts`):
+Optional, to move data from the legacy system's database (read-only, it is not modified; configure the source in `scripts/import-legacy.ts`):
 
 ```bash
 pnpm db:import-legacy
-pnpm db:verify              # cek jumlah baris dan keseimbangan jurnal
+pnpm db:verify              # check row counts and journal balance
 ```
 
-### Variabel lingkungan
+### Environment variables
 
-| Variabel | Fungsi |
+| Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | URL koneksi MySQL, mis. `mysql://user:password@localhost:3306/finance` |
-| `USD_IDR_RATE` | (opsional) kurs USD ke IDR. Kurs dikunci tetap 15.500 dan tidak memanggil API publik; isi variabel ini hanya untuk menggantinya |
+| `DATABASE_URL` | MySQL connection URL, e.g. `mysql://user:password@localhost:3306/finance` |
+| `USD_IDR_RATE` | (optional) USD to IDR exchange rate. The rate is locked at a fixed 15,500 and no public API is called; set this variable only to override it |
 
-### Perintah
+### Commands
 
-| Perintah | Fungsi |
+| Command | Purpose |
 |---|---|
-| `pnpm dev` / `build` / `start` | Menjalankan, membangun, dan menjalankan versi produksi |
+| `pnpm dev` / `build` / `start` | Run, build, and run the production build |
 | `pnpm lint` | ESLint |
-| `pnpm test` | Tes unit (Vitest) |
-| `pnpm db:seed` | Mengisi kategori tujuan awal (idempoten) |
-| `pnpm db:import-legacy` | Menyalin data sistem lama ke skema baru (idempoten) |
-| `pnpm db:verify` | Verifikasi jumlah baris dan jurnal |
+| `pnpm test` | Unit tests (Vitest) |
+| `pnpm db:seed` | Seed the initial target categories (idempotent) |
+| `pnpm db:import-legacy` | Copy legacy system data into the new schema (idempotent) |
+| `pnpm db:verify` | Verify row counts and journals |
 
-Catatan: `pnpm build` memerlukan database yang terjangkau, karena beberapa route diprerender.
+Note: `pnpm build` needs a reachable database, because some routes are prerendered.
 
-## Fitur yang sudah ada
+## Features
 
 **Dashboard** (`/`)
-- Empat kartu ringkasan: total pemasukan, pengeluaran, net (laba/rugi), dan nilai buku aset.
-- Top 5 kategori pengeluaran dan riwayat upload terakhir.
-- Rincian Laba Rugi dan Neraca, dengan filter lini bisnis (Semua, Robotics, Store, Project).
-- Grafik Keuangan (Recharts): bulanan/tahunan, bar/line, pilihan bulan dan tahun.
-- Pembaruan grafik otomatis: polling 30 detik, berhenti saat tab tersembunyi, segera menyegarkan saat tab aktif lagi, koneksi kembali, atau setelah upload sukses. Endpoint memakai ETag sehingga polling tanpa perubahan murah.
-- Tema gelap dan terang, sidebar menjadi drawer di layar kecil.
+- Four summary cards: total income, expenses, net (profit/loss), and net book value of assets.
+- Top 5 expense categories and the latest upload history.
+- Profit & Loss and Balance Sheet breakdown, with a business-line filter (All, Robotics, Store, Project).
+- Financial Chart (Recharts): monthly/yearly, bar/line, month and year selection.
+- Automatic chart refresh: 30-second polling that pauses while the tab is hidden and refreshes immediately when the tab becomes active again, the connection returns, or after a successful upload. The endpoint uses an ETag, so polling without changes is cheap.
+- Dark and light themes; the sidebar becomes a drawer on small screens.
 
-**Pencatatan** (`/pencatatan`)
-- Upload CSV/XLSX per tipe (Pemasukan, Pengeluaran, Aset, Pindah Akun, Liabilitas) dengan **pratinjau sebelum disimpan**: jumlah baris valid, error per baris, duplikat, dan hasil auto-kategorisasi.
-- Template CSV yang dapat diunduh dan riwayat upload.
+**Recording** (`/pencatatan`)
+- CSV/XLSX upload per type (Income, Expenses, Assets, Account Transfers, Liabilities) with a **preview before saving**: number of valid rows, per-row errors, duplicates, and the auto-categorization result.
+- Downloadable CSV templates and upload history.
+
+**Data pages**
+- **Income** (`/pemasukan`), **Expenses** (`/pengeluaran`), **Account Transfers** (`/pindah-akun`): month/year, search, and dropdown filters, summary cards, paginated tables, USD amounts shown with their IDR equivalent. Account Transfers can be exported to CSV.
+- **Net Assets and Depreciation** (`/aset-bersih`): asset inventory with book value and accumulated depreciation, asset editing with change history, posting of monthly depreciation (idempotent), CSV export.
+- **Liabilities** (`/liabilitas`, `/liabilitas/[slug]`): outstanding and origination views, recording payments (checked against the remaining balance inside a locked transaction), CSV export.
+- **Category Rules** (`/rules-kategori`): create, edit, enable/disable, and delete the auto-categorization rules.
+- All tables fit the screen without horizontal scrolling from phone to desktop widths (secondary columns are hidden on narrow screens).
+
+**Balance Sheet**
+- **Pillar pages** (`/neraca/aset`, `/neraca/liabilitas`, `/neraca/ekuitas`): target categories per pillar with balances and the pillar total; add, rename, reorder, and enable/disable categories (system accounts are protected).
+- **Category detail** (`/aset/[slug]`, `/ekuitas/[slug]`, `/liabilitas/[slug]`): transactions per category, linked from the sidebar. `/aset/kas-berjalan` shows the running cash book.
 
 **API**
 - `GET /api/dashboard`, `GET /api/dashboard/chart`, `GET /api/navigation`
 - `POST /api/upload` (`mode=preview|save`)
-- `GET /api/reports/export` (Laba Rugi atau Neraca dalam CSV)
-- Semua parameter divalidasi (400 untuk input salah).
+- `GET /api/reports/export` (Profit & Loss or Balance Sheet as CSV)
+- `GET /api/pemasukan`, `/api/pengeluaran`, `/api/pindah-akun` (+ `/export`), `/api/liabilitas` (+ `/export`, `POST /[id]/bayar`)
+- `GET /api/aset`, `/api/aset/[id]` (GET/PATCH), `/api/aset/[id]/history`, `/api/aset/kas-berjalan`, `/api/aset/export`, `POST /api/depresiasi/post`
+- `GET /api/neraca/[pilar]`, `/api/neraca/kategori` (POST), `/api/neraca/kategori/[id]` (GET/PATCH/DELETE), `/api/neraca/kategori/[id]/transaksi`
+- `/api/rules-kategori` (GET/POST/PUT/PATCH/DELETE)
+- All parameters are validated (400 for invalid input).
 
-**Akuntansi**
-- Setiap transaksi memposting jurnal berpasangan (utama + sekunder) yang seimbang; Neraca selalu memenuhi Aset = Liabilitas + Ekuitas.
-- Auto-kategorisasi berbasis aturan kata kunci.
-- Penyusutan aset garis lurus per bulan.
-- Upload ganda dicegah dengan `fingerprint`.
+**Accounting**
+- Every transaction posts paired journal entries (primary + secondary) that balance; the Balance Sheet always satisfies Assets = Liabilities + Equity.
+- Keyword rule-based auto-categorization.
+- Straight-line monthly asset depreciation.
+- Duplicate uploads are prevented with a `fingerprint`.
 
-## Daftar pembaruan v2 dibanding versi lama
+## What's new in v2 compared with the old version
 
-**Data & akuntansi**
-- Skema dirancang ulang berbasis skema lama dan dioptimalkan: ID `CHAR(36)`, kolom tanggal bertipe `DATE`, indeks komposit sesuai query laporan.
-- Nilai turunan tidak lagi disimpan (`sisa` piutang dan hutang dihitung).
-- Kategori pada aturan dan jurnal menjadi relasi ke `KategoriTujuan`, bukan string bebas.
-- Jurnal dikelompokkan per kejadian (`grupId`) dan dijamin seimbang; semua sumber (pemasukan, pengeluaran, pindah akun, liabilitas, aset, penyusutan) berelasi dengan cascade, sehingga menghapus satu batch tidak meninggalkan jurnal yatim.
-- Tabel baru `PenyusutanAset`; riwayat perubahan aset memakai kolom JSON.
-- `UploadBatch` mencatat baris sukses, gagal, dan detail error.
-- Laba Ditahan dihitung dari akumulasi laba periode sebelumnya.
-- Bug lama diperbaiki: parser CSV tidak lagi merusak angka berformat "1.500".
+**Data & accounting**
+- The schema was redesigned from the old schema and optimized: `CHAR(36)` IDs, `DATE` columns for dates, composite indexes matching the report queries.
+- Derived values are no longer stored (the outstanding amount of receivables and payables is computed).
+- The category on rules and journals is a relation to `KategoriTujuan`, not a free string.
+- Journals are grouped per event (`grupId`) and guaranteed to balance; every source (income, expense, account transfer, liability, asset, depreciation) is related with cascade, so deleting a batch leaves no orphan journals.
+- New `PenyusutanAset` table; asset change history uses a JSON column.
+- `UploadBatch` records successful rows, failed rows, and error details.
+- Retained Earnings are computed from the accumulated profit of previous periods.
+- Old bug fixed: the CSV parser no longer corrupts numbers formatted like "1.500".
+- The USD to IDR rate is locked at a fixed value.
+- Paying a liability re-reads and validates the remaining balance inside the transaction, so concurrent payments cannot exceed it.
 
-**Aplikasi**
-- Dashboard dan Pencatatan dibangun ulang dengan Server Components dan Client Components seperlunya.
-- Agregasi dilakukan di SQL, bukan di JavaScript.
-- Grafik memakai Recharts dengan pembaruan otomatis.
-- Antarmuka dipoles: token desain bersama, kontras teks sesuai WCAG AA, skip link, tabel dengan header sticky dan hint geser, layout responsif tanpa overflow horizontal. Audit otomatis axe-core tidak menemukan pelanggaran pada halaman yang diuji (Dashboard dan Pencatatan, mode gelap dan terang).
-- Tes otomatis (60 tes: kategorisasi, jurnal, penyusutan, parser, upload, ETag, polling, format).
+**Application**
+- All pages rebuilt with Server Components, and Client Components only where needed.
+- Aggregation is done in SQL, not in JavaScript.
+- Charts use Recharts with automatic refresh.
+- Shared list components (filters, summary cards, table, pagination) are reused by the data pages.
+- Polished interface: shared design tokens, WCAG AA text contrast, skip link, tables with sticky headers, responsive layout without horizontal overflow. An automated axe-core audit found no violations on the pages tested at the time (Dashboard and Recording, dark and light modes).
+- Automated tests (229 tests: categorization, journals, depreciation, parsers, upload, ETag, polling, formatting, list helpers, and the data and balance sheet layers).
 
-**Proses**
-- Dua skill panduan penanganan kegagalan pembaruan data di `.claude/skills/` (`data-refresh-failure`, `chart-refresh-failure`).
+**Process**
+- Two guide skills for handling data refresh failures in `.claude/skills/` (`data-refresh-failure`, `chart-refresh-failure`).
 
-## Batasan saat ini
+## Known limitations
 
-- Menu sidebar selain Dashboard dan Pencatatan belum punya halaman (akan menghasilkan 404).
-- Tombol Ekspor PDF dan Upload Baru di dashboard belum terhubung.
-- Penyusutan hanya dihitung saat impor atau upload, belum otomatis tiap bulan.
-- Upload Aset dan Liabilitas bersifat menambah; saldo awal dengan `cutoff` dan penggantian batch lama belum dibawa dari versi lama.
-- Pemasukan dengan `diterima` = 0 belum dijurnal (belum ada akun piutang).
-- Filter lini bisnis tidak memengaruhi Neraca (konsolidasi).
-- Status "Gagal memperbarui" pada grafik belum membedakan jenis error, belum ada backoff, dan belum ada tombol coba lagi.
-- Belum ada autentikasi dan hak akses.
-- Tampilan di layar ponsel dan alur klik ujung ke ujung belum diuji otomatis.
+- The PDF export button and the New Upload button on the dashboard are not connected yet.
+- Depreciation is calculated only on import/upload or when posted manually; it is not yet automatic every month.
+- Asset and Liability uploads are additive; opening balances with a `cutoff` and replacing old batches were not carried over from the old version.
+- Income with `diterima` = 0 is not journaled yet (there is no receivables account).
+- The business-line filter does not affect the Balance Sheet (consolidated).
+- The "Gagal memperbarui" (update failed) status on the chart does not distinguish error types, has no backoff, and has no retry button.
+- There is no authentication or access control.
+- Phone layouts and end-to-end click flows are not covered by automated tests.
+- The running cash book and the Balance Sheet "Kas Berjalan" balance can differ, because they use different cut-off rules (to be reconciled).
 
-## Rencana pengembangan
+## Roadmap
 
-Urutan menunjukkan prioritas yang disarankan.
+The order shows the suggested priority.
 
-1. **Halaman data**: Pemasukan, Pengeluaran, Aset (daftar, detail, nilai buku, jadwal penyusutan), Pindah Akun, Liabilitas, dengan filter, pencarian, dan penelusuran dari dashboard sampai ke jurnal.
-2. **Rules Kategori**: UI mengelola aturan auto-kategorisasi, ditambah antrean "Perlu kategori" dan tombol membuat aturan dari baris yang belum terkategori.
-3. **Ketahanan pembaruan data**: bedakan error jaringan, server, dan input; backoff untuk error server; tombol "Coba lagi"; penanda umur data. Panduan ada di skill `data-refresh-failure`.
-4. **Laporan PDF** dan tombol ekspor yang berfungsi penuh.
-5. **Penyusutan otomatis bulanan** dan tutup buku per periode (Laba Ditahan).
-6. **Impor lanjutan**: saldo awal dengan cutoff, penggantian batch, pembatalan batch lewat jurnal pembalik.
-7. **Kurs USD yang stabil**: kunci kurs atau simpan kurs per transaksi.
-8. **Autentikasi dan peran** (admin, finance, viewer) serta jejak audit.
-9. **Pengujian**: tes ujung ke ujung di browser, tes layar ponsel, dan tes status gagal.
-10. **Perlu keputusan tim finance**: pajak (PPN/PPh), rekonsiliasi bank, laporan umur piutang dan hutang, serta alur persetujuan.
+1. **Resilient data refresh**: distinguish network, server, and input errors; backoff for server errors; a "Retry" button; a data-age indicator. See the `data-refresh-failure` skill.
+2. **PDF reports** and fully working export buttons.
+3. **Automatic monthly depreciation** and period close (Retained Earnings).
+4. **Advanced import**: opening balances with a cutoff, batch replacement, batch cancellation through reversing journals.
+5. **"Needs category" queue** for the auto-categorization rules, with a button to create a rule from an uncategorized row.
+6. **Authentication and roles** (admin, finance, viewer) and an audit trail.
+7. **Testing**: end-to-end browser tests, phone-layout tests, and failure-state tests.
+8. **Needs a finance team decision**: tax (VAT/income tax), bank reconciliation, receivables and payables aging reports, and an approval workflow.
 
-## Struktur proyek
+## Project structure
 
 ```
-app/                 halaman dan route handler (App Router)
-  api/               dashboard, chart, navigation, reports, upload
-  components/        komponen UI (dashboard, grafik, upload)
-  pencatatan/        halaman upload
+app/                 pages and route handlers (App Router)
+  api/               dashboard, chart, navigation, reports, upload, data and balance sheet endpoints
+  components/        shared UI (dashboard, charts, upload, list components)
+  pencatatan/        upload page
+  pemasukan/ pengeluaran/ pindah-akun/ aset-bersih/ liabilitas/ rules-kategori/
+  neraca/ aset/ ekuitas/   balance sheet pillar and category pages
 lib/
-  server/            logika domain: kategorisasi, jurnal, penyusutan, laporan, upload
-  types/             kontrak data dashboard
-  chart-*.ts         util grafik yang aman dipakai di klien
-prisma/              schema, migrasi, seed
-scripts/             impor dan verifikasi data lama
-tests/               tes unit (Vitest)
-docs/                dokumentasi (skema database)
-.claude/skills/      panduan untuk agen
+  server/            domain logic: categorization, journals, depreciation, reports, upload, data and balance sheet queries
+  types/             data contracts
+  chart-*.ts         chart utilities that are safe to use on the client
+prisma/              schema, migrations, seed
+scripts/             import and verification of legacy data
+tests/               unit tests (Vitest)
+docs/                documentation (database schema)
+.claude/skills/      guides for agents
 ```
 
-Dokumentasi skema database: [`docs/database.md`](docs/database.md).
+Database schema documentation: [`docs/database.md`](docs/database.md).
