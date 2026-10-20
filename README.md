@@ -44,7 +44,7 @@ pnpm db:verify              # cek jumlah baris dan keseimbangan jurnal
 | Variabel | Fungsi |
 |---|---|
 | `DATABASE_URL` | URL koneksi MySQL, mis. `mysql://user:password@localhost:3306/finance` |
-| `USD_IDR_RATE` | (opsional) mengunci kurs USD ke IDR. Tanpa ini kurs diambil dari API publik, lalu fallback 15.500, sehingga angka pemasukan USD bisa bergeser tiap hari |
+| `USD_IDR_RATE` | (opsional) kurs USD ke IDR. Kurs dikunci tetap 15.500 dan tidak memanggil API publik; isi variabel ini hanya untuk menggantinya |
 
 ### Perintah
 
