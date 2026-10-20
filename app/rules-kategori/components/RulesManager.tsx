@@ -1,0 +1,177 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import type {
+  KategoriTujuanRef,
+  RuleDetail,
+  TipeUploadRule,
+} from "@/lib/types/rules";
+import RuleForm from "./RuleForm";
+import RuleTable from "./RuleTable";
+import DeleteConfirmDialog from "./DeleteConfirmDialog";
+
+interface RulesManagerProps {
+  initialRules: RuleDetail[];
+  kategoriOptions: KategoriTujuanRef[];
+}
+
+export default function RulesManager({
+  initialRules,
+  kategoriOptions,
+}: RulesManagerProps) {
+  const [rules, setRules] = useState<RuleDetail[]>(initialRules);
+  const [filterType, setFilterType] = useState<TipeUploadRule | "ALL">("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [editingRule, setEditingRule] = useState<RuleDetail | null>(null);
+  const [deletingRule, setDeletingRule] = useState<RuleDetail | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Filtered rules
+  const visibleRules = useMemo(() => {
+    return rules.filter((r) => {
+      if (filterType !== "ALL" && r.type !== filterType) {
+        return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const matchesKeyword = r.keyword.toLowerCase().includes(q);
+        const matchesTarget = r.targetValue.toLowerCase().includes(q);
+        const matchesUtama = r.kategoriTujuan.nama.toLowerCase().includes(q);
+        const matchesTerdampak = r.kategoriTujuanTerdampak?.nama.toLowerCase().includes(q);
+        return matchesKeyword || matchesTarget || matchesUtama || matchesTerdampak;
+      }
+      return true;
+    });
+  }, [rules, filterType, searchQuery]);
+
+  const handleSuccess = (savedRule: RuleDetail, isEdit: boolean) => {
+    setActionError(null);
+    if (isEdit) {
+      setRules((prev) => prev.map((r) => (r.id === savedRule.id ? savedRule : r)));
+      setEditingRule(null);
+    } else {
+      setRules((prev) => [savedRule, ...prev]);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingRule(null);
+    setActionError(null);
+  };
+
+  const handleEdit = (rule: RuleDetail) => {
+    setEditingRule(rule);
+    setActionError(null);
+    // Smooth scroll to form if on mobile/smaller screens
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleDeleteClick = (rule: RuleDetail) => {
+    setDeletingRule(rule);
+    setActionError(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingRule) return;
+    setIsDeleting(true);
+    setActionError(null);
+
+    try {
+      const res = await fetch(`/api/rules-kategori?id=${encodeURIComponent(deletingRule.id)}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        const d = await res.json();
+        setActionError(d.error || "Gagal menghapus aturan.");
+        return;
+      }
+
+      setRules((prev) => prev.filter((r) => r.id !== deletingRule.id));
+      if (editingRule?.id === deletingRule.id) {
+        setEditingRule(null);
+      }
+      setDeletingRule(null);
+    } catch {
+      setActionError("Terjadi gangguan jaringan saat menghapus aturan.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleToggleActive = async (rule: RuleDetail) => {
+    setTogglingId(rule.id);
+    setActionError(null);
+
+    try {
+      const res = await fetch("/api/rules-kategori", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: rule.id, isActive: !rule.isActive }),
+      });
+
+      const updated = await res.json();
+      if (!res.ok) {
+        setActionError(updated.error || "Gagal memperbarui status aturan.");
+        return;
+      }
+
+      setRules((prev) => prev.map((r) => (r.id === rule.id ? updated : r)));
+      if (editingRule?.id === rule.id) {
+        setEditingRule(updated);
+      }
+    } catch {
+      setActionError("Terjadi gangguan jaringan saat mengubah status aturan.");
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  return (
+    <>
+      {actionError && (
+        <div role="alert" className="p-3.5 rounded-[var(--radius-ctl)] bg-bad/15 text-bad text-xs">
+          {actionError}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* Form Col */}
+        <div className="xl:col-span-4">
+          <RuleForm
+            key={editingRule?.id ?? "new"}
+            kategoriList={kategoriOptions}
+            editingRule={editingRule}
+            onCancelEdit={handleCancelEdit}
+            onSuccess={handleSuccess}
+          />
+        </div>
+
+        {/* Table Col */}
+        <div className="xl:col-span-8">
+          <RuleTable
+            rules={visibleRules}
+            filterType={filterType}
+            searchQuery={searchQuery}
+            onFilterChange={setFilterType}
+            onSearchChange={setSearchQuery}
+            onEdit={handleEdit}
+            onDeleteClick={handleDeleteClick}
+            onToggleActive={handleToggleActive}
+            togglingId={togglingId}
+          />
+        </div>
+      </div>
+
+      <DeleteConfirmDialog
+        rule={deletingRule}
+        isOpen={!!deletingRule}
+        isDeleting={isDeleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingRule(null)}
+      />
+    </>
+  );
+}
