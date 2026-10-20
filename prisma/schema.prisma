@@ -1,0 +1,392 @@
+// SIGMA Finance — skema database (basis: schema project sigma_finance sebelumnya, dioptimalkan).
+//
+// Struktur & penamaan sama seperti versi lama (Pemasukan, Pengeluaran, Aset, PindahAkun,
+// Liabilitas, KategoriTujuan, JurnalNeraca, CategorizationRule). Optimasi dibanding versi lama:
+//  1. ID `CHAR(36)` (bukan VARCHAR(191)) -> indeks & foreign key lebih kecil dan cepat.
+//  2. `tanggal` bertipe DATE (bukan DATETIME) -> tidak ada masalah zona waktu, indeks lebih kecil.
+//  3. Nilai turunan tidak disimpan: `sisa` (Pemasukan, Liabilitas) dihitung = total - diterima/terbayar.
+//  4. Kategori tujuan di rule & jurnal adalah relasi ke KategoriTujuan (bukan string) -> tidak bisa salah ketik,
+//     kategoriNeraca diturunkan dari KategoriTujuan.
+//  5. JurnalNeraca dikelompokkan lewat `grupId` (satu transaksi = pasangan UTAMA + SEKUNDER yang seimbang)
+//     dan semua sumber (pindah akun, aset, liabilitas, penyusutan) punya FK cascade, sehingga hapus batch
+//     tidak meninggalkan jurnal yatim.
+//  6. `fingerprint` unik pada transaksi -> upload ulang file yang sama tidak menggandakan data.
+//  7. Penyusutan aset punya tabel sendiri (PenyusutanAset); nilai buku = hargaBeli - SUM(penyusutan).
+//  8. Indeks komposit sesuai query dashboard & laporan (rentang tanggal + kategori/lini bisnis).
+//  9. UploadBatch menyimpan jumlah baris sukses/gagal + detail error.
+
+datasource db {
+  provider = "mysql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ─── Enum ───────────────────────────────────────────────
+
+enum UploadType {
+  PEMASUKAN
+  PENGELUARAN
+  ASET
+  PINDAH_AKUN
+  LIABILITAS
+}
+
+enum UploadStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+enum PemasukanStatus {
+  LUNAS
+  BELUM_LUNAS
+  SEBAGIAN
+}
+
+enum LiabilitasStatus {
+  LUNAS
+  BELUM_LUNAS
+  SEBAGIAN
+}
+
+enum NeracaKategori {
+  ASET
+  LIABILITAS
+  EKUITAS
+}
+
+enum LogikaPerhitungan {
+  TIDAK_BERPENGARUH
+  MENAMBAH_KATEGORI_LAIN
+  MENGURANGI_KATEGORI_LAIN
+}
+
+enum PosisiMutasi {
+  DEBIT
+  KREDIT
+}
+
+enum JenisEfek {
+  UTAMA
+  SEKUNDER
+}
+
+enum SumberJurnal {
+  PEMASUKAN
+  PENGELUARAN
+  TRANSFER
+  LIABILITAS
+  PENYUSUTAN
+  SALDO_AWAL
+  ADJUSTMENT
+}
+
+// ─── Upload Batch ────────────────────────────────────────
+// Setiap kali user upload 1 file, dibuat 1 UploadBatch.
+
+model UploadBatch {
+  id           String       @id @default(uuid()) @db.Char(36)
+  filename     String
+  type         UploadType
+  status       UploadStatus @default(PENDING)
+  totalRows    Int          @default(0)
+  successRows  Int          @default(0)
+  failedRows   Int          @default(0)
+  errorDetails Json? // [{ baris, pesan }]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  pemasukan   Pemasukan[]
+  pengeluaran Pengeluaran[]
+  aset        Aset[]
+  pindahAkun  PindahAkun[]
+  liabilitas  Liabilitas[]
+
+  @@index([createdAt])
+  @@index([type, status])
+}
+
+// ─── Kategori Tujuan (master referensi) ──────────────────
+// Bagan akun neraca: Kas Berjalan, Aset Tetap, Hutang Bank, Modal Pemilik, dst.
+
+model KategoriTujuan {
+  id             String         @id @default(uuid()) @db.Char(36)
+  nama           String         @unique
+  kategoriNeraca NeracaKategori
+  saldoNormal    PosisiMutasi   @default(DEBIT)
+  urutan         Int            @default(0)
+  isActive       Boolean        @default(true)
+  isSistem       Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  jurnal        JurnalNeraca[]
+  rule          CategorizationRule[] @relation("RuleTujuan")
+  ruleTerdampak CategorizationRule[] @relation("RuleTerdampak")
+
+  @@index([kategoriNeraca, urutan])
+}
+
+// ─── Pemasukan ───────────────────────────────────────────
+
+model Pemasukan {
+  id               String          @id @default(uuid()) @db.Char(36)
+  tanggal          DateTime        @db.Date
+  keterangan       String          @db.Text
+  noReferensi      String? // no. invoice / pesanan marketplace
+  liniBisnis       String
+  akunTujuan       String
+  mataUang         String          @default("IDR") @db.VarChar(3)
+  project          String?
+  total            Decimal         @db.Decimal(18, 2)
+  diterima         Decimal         @db.Decimal(18, 2)
+  // sisa = total - diterima (dihitung, tidak disimpan)
+  status           PemasukanStatus @default(LUNAS)
+  jumlahPembayaran Int             @default(1)
+  catatan          String?         @db.Text
+  fingerprint      String?         @unique // hash tanggal+total+keterangan+akunTujuan; cegah upload ganda
+
+  uploadBatchId String      @db.Char(36)
+  uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+
+  jurnalNeraca JurnalNeraca[]
+
+  createdAt DateTime @default(now())
+
+  @@index([tanggal])
+  @@index([liniBisnis, tanggal])
+  @@index([status])
+  @@index([noReferensi])
+  @@index([uploadBatchId])
+}
+
+// ─── Pengeluaran ─────────────────────────────────────────
+
+model Pengeluaran {
+  id          String   @id @default(uuid()) @db.Char(36)
+  tanggal     DateTime @db.Date
+  nama        String
+  noReferensi String? // no. nota / bukti kas
+  kategori    String
+  sumberAkun  String
+  mataUang    String   @default("IDR") @db.VarChar(3)
+  project     String?
+  nominal     Decimal  @db.Decimal(18, 2)
+  catatan     String?  @db.Text
+  fingerprint String?  @unique
+
+  uploadBatchId String      @db.Char(36)
+  uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+
+  jurnalNeraca JurnalNeraca[]
+
+  createdAt DateTime @default(now())
+
+  @@index([tanggal])
+  @@index([kategori, tanggal])
+  @@index([project])
+  @@index([noReferensi])
+  @@index([uploadBatchId])
+}
+
+// ─── Aset ────────────────────────────────────────────────
+
+model Aset {
+  id              String    @id @default(uuid()) @db.Char(36)
+  namaAset        String
+  kode            String?   @unique
+  noSeri          String?
+  spesifikasi     String?   @db.Text
+  lokasi          String?
+  supplier        String?
+  hargaBeli       Decimal   @db.Decimal(18, 2)
+  keterangan      String?   @db.Text
+  tahunPembelian  DateTime? @db.Date
+  umurEkonomisThn Int?
+  nilaiResidu     Decimal?  @db.Decimal(18, 2)
+  imageUrl        String?
+
+  uploadBatchId String      @db.Char(36)
+  uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+
+  history      AsetHistory[]
+  penyusutan   PenyusutanAset[]
+  jurnalNeraca JurnalNeraca[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([uploadBatchId])
+  @@index([tahunPembelian])
+}
+
+// ─── Penyusutan Aset ─────────────────────────────────────
+// Satu baris per aset per bulan. Nilai buku = hargaBeli - SUM(nominal).
+
+model PenyusutanAset {
+  id      String  @id @default(uuid()) @db.Char(36)
+  asetId  String  @db.Char(36)
+  aset    Aset    @relation(fields: [asetId], references: [id], onDelete: Cascade)
+  tahun   Int
+  bulan   Int // 1-12
+  nominal Decimal @db.Decimal(18, 2)
+
+  jurnalNeraca JurnalNeraca[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([asetId, tahun, bulan])
+  @@index([tahun, bulan])
+}
+
+// ─── Riwayat Perubahan Aset ──────────────────────────────
+
+model AsetHistory {
+  id        String   @id @default(uuid()) @db.Char(36)
+  asetId    String   @db.Char(36)
+  aset      Aset     @relation(fields: [asetId], references: [id], onDelete: Cascade)
+  action    String   @default("UPDATE")
+  changes   Json
+  catatan   String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([asetId, createdAt])
+}
+
+// ─── Categorization Rules ────────────────────────────────
+// Auto-kategorisasi baris yang tidak punya kategori.
+
+model CategorizationRule {
+  id                        String            @id @default(uuid()) @db.Char(36)
+  keyword                   String // kata kunci pada deskripsi/nama transaksi
+  type                      UploadType // PEMASUKAN, PENGELUARAN, atau ASET
+  targetValue               String // nilai kategori/liniBisnis yang diset pada transaksi
+  kategoriTujuanId          String            @db.Char(36)
+  kategoriTujuan            KategoriTujuan    @relation("RuleTujuan", fields: [kategoriTujuanId], references: [id])
+  logikaPerhitungan         LogikaPerhitungan @default(TIDAK_BERPENGARUH)
+  kategoriTujuanTerdampakId String?           @db.Char(36)
+  kategoriTujuanTerdampak   KategoriTujuan?   @relation("RuleTerdampak", fields: [kategoriTujuanTerdampakId], references: [id])
+  priority                  Int               @default(0) // makin tinggi makin diutamakan
+  isActive                  Boolean           @default(true)
+  createdAt                 DateTime          @default(now())
+  updatedAt                 DateTime          @updatedAt
+
+  jurnalNeraca JurnalNeraca[]
+
+  @@index([type, isActive, priority])
+  @@index([kategoriTujuanId])
+  @@index([kategoriTujuanTerdampakId])
+}
+
+// ─── Pindah Akun (transfer kas/bank) ─────────────────────
+
+model PindahAkun {
+  id             String   @id @default(uuid()) @db.Char(36)
+  tanggal        DateTime @db.Date
+  dariAkun       String
+  mataUangAsal   String   @default("IDR") @db.VarChar(3)
+  keAkun         String
+  mataUangTujuan String   @default("IDR") @db.VarChar(3)
+  nominal        Decimal  @db.Decimal(18, 2)
+  nominalTujuan  Decimal? @db.Decimal(18, 2) // bila beda mata uang
+  catatan        String?  @db.Text
+  fingerprint    String?  @unique
+
+  uploadBatchId String      @db.Char(36)
+  uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+
+  jurnalNeraca JurnalNeraca[]
+
+  createdAt DateTime @default(now())
+
+  @@index([tanggal])
+  @@index([dariAkun])
+  @@index([keAkun])
+  @@index([uploadBatchId])
+}
+
+// ─── Liabilitas (kewajiban / hutang) ─────────────────────
+
+model Liabilitas {
+  id           String           @id @default(uuid()) @db.Char(36)
+  tanggal      DateTime         @db.Date
+  nama         String
+  kategori     String // Hutang Usaha, Hutang Bank, Hutang Perorangan, dll
+  pihakPemberi String? // kreditor / vendor / pihak ketiga
+  noReferensi  String? // no. perjanjian / invoice
+  jatuhTempo   DateTime?        @db.Date
+  nominal      Decimal          @db.Decimal(18, 2)
+  terbayar     Decimal          @default(0) @db.Decimal(18, 2)
+  // sisa = nominal - terbayar (dihitung, tidak disimpan)
+  bungaPersen  Decimal?         @db.Decimal(7, 4)
+  mataUang     String           @default("IDR") @db.VarChar(3)
+  status       LiabilitasStatus @default(BELUM_LUNAS)
+  catatan      String?          @db.Text
+
+  uploadBatchId String      @db.Char(36)
+  uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+
+  jurnalNeraca JurnalNeraca[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tanggal])
+  @@index([kategori])
+  @@index([status, jatuhTempo])
+  @@index([uploadBatchId])
+}
+
+// ─── Jurnal Mutasi Neraca (buku besar penyeimbang) ───────
+// Satu kejadian = satu `grupId` berisi baris UTAMA (mis. Kas) + SEKUNDER (akun terdampak).
+// Invarian (ditegakkan di service): per grupId, SUM(DEBIT) = SUM(KREDIT).
+// Saldo: ASET = D - K; LIABILITAS & EKUITAS = K - D (lihat KategoriTujuan.saldoNormal).
+// Tepat satu FK sumber terisi, kecuali SALDO_AWAL / ADJUSTMENT (semua null).
+
+model JurnalNeraca {
+  id               String         @id @default(uuid()) @db.Char(36)
+  grupId           String         @db.Char(36)
+  tanggal          DateTime       @db.Date
+  kategoriTujuanId String         @db.Char(36)
+  kategoriTujuan   KategoriTujuan @relation(fields: [kategoriTujuanId], references: [id])
+  nominal          Decimal        @db.Decimal(18, 2)
+  posisi           PosisiMutasi
+  jenisEfek        JenisEfek      @default(UTAMA)
+  sumber           SumberJurnal   @default(ADJUSTMENT)
+  deskripsi        String?
+
+  pemasukanId String?    @db.Char(36)
+  pemasukan   Pemasukan? @relation(fields: [pemasukanId], references: [id], onDelete: Cascade)
+
+  pengeluaranId String?      @db.Char(36)
+  pengeluaran   Pengeluaran? @relation(fields: [pengeluaranId], references: [id], onDelete: Cascade)
+
+  pindahAkunId String?     @db.Char(36)
+  pindahAkun   PindahAkun? @relation(fields: [pindahAkunId], references: [id], onDelete: Cascade)
+
+  liabilitasId String?     @db.Char(36)
+  liabilitas   Liabilitas? @relation(fields: [liabilitasId], references: [id], onDelete: Cascade)
+
+  asetId String? @db.Char(36)
+  aset   Aset?   @relation(fields: [asetId], references: [id], onDelete: Cascade)
+
+  penyusutanId String?         @db.Char(36)
+  penyusutan   PenyusutanAset? @relation(fields: [penyusutanId], references: [id], onDelete: Cascade)
+
+  categorizationRuleId String?             @db.Char(36)
+  categorizationRule   CategorizationRule? @relation(fields: [categorizationRuleId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([grupId])
+  @@index([kategoriTujuanId, tanggal])
+  @@index([tanggal, sumber])
+  @@index([pemasukanId])
+  @@index([pengeluaranId])
+  @@index([pindahAkunId])
+  @@index([liabilitasId])
+  @@index([asetId])
+  @@index([penyusutanId])
+}
