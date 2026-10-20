@@ -5,11 +5,13 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
 import {
   aggregateTotals,
+  bayarLiabilitas,
   calculateRowAmounts,
   clampMonthYear,
   clampPagination,
   validateBayarLiabilitas,
 } from "@/lib/server/liabilitas";
+import { prisma } from "@/lib/prisma";
 
 describe("Liabilitas - clampPagination", () => {
   it("uses defaults when params undefined or empty", () => {
@@ -160,5 +162,79 @@ describe("Liabilitas - validateBayarLiabilitas", () => {
       newSisa: 0,
       newStatus: "LUNAS",
     });
+  });
+});
+
+describe("Liabilitas - bayarLiabilitas race condition protection", () => {
+  it("re-reads row inside transaction so second concurrent payment exceeding remaining balance is rejected", async () => {
+    // Shared state simulating database row
+    const dbRow = {
+      id: "liab-123",
+      nama: "Hutang Supplier",
+      kategori: "Hutang Usaha",
+      nominal: 1000,
+      terbayar: 200, // sisa = 800
+      mataUang: "IDR",
+      catatan: null as string | null,
+      status: "BELUM_LUNAS",
+    };
+
+    // Mock prisma.$transaction with simulated serializable / row lock execution
+    (prisma as unknown as { $transaction: unknown }).$transaction = vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => {
+      const tx = {
+        $queryRaw: vi.fn(async () => [
+          {
+            id: dbRow.id,
+            nama: dbRow.nama,
+            kategori: dbRow.kategori,
+            nominal: dbRow.nominal,
+            terbayar: dbRow.terbayar,
+            mataUang: dbRow.mataUang,
+            catatan: dbRow.catatan,
+          },
+        ]),
+        liabilitas: {
+          update: vi.fn(async ({ data }: { data: { terbayar: number; status: string; catatan: string } }) => {
+            dbRow.terbayar = data.terbayar;
+            dbRow.status = data.status;
+            dbRow.catatan = data.catatan;
+            return {
+              id: dbRow.id,
+              nama: dbRow.nama,
+              terbayar: dbRow.terbayar,
+              status: dbRow.status,
+              catatan: dbRow.catatan,
+            };
+          }),
+        },
+        kategoriTujuan: {
+          findFirst: vi.fn(async ({ where }: { where: { nama?: string; OR?: unknown } }) => {
+            if (where?.nama === "Kas Berjalan") {
+              return { id: "kt-kas", nama: "Kas Berjalan" };
+            }
+            return { id: "kt-hutang", nama: "Hutang Usaha" };
+          }),
+        },
+        jurnalNeraca: {
+          createMany: vi.fn(async () => ({ count: 2 })),
+        },
+      };
+      return cb(tx);
+    });
+
+    // First payment: 500 (sisa is 800 -> new sisa is 300) -> succeeds
+    const res1 = await bayarLiabilitas("liab-123", { bayarNominal: 500 });
+    expect(res1.terbayar).toBe(700);
+    expect(res1.sisa).toBe(300);
+
+    // Second payment concurrent request: also requests 500
+    // Because bayarLiabilitas re-reads inside transaction, it sees terbayar = 700 (sisa = 300)
+    // 500 > 300, so it must throw LiabilitasError!
+    await expect(bayarLiabilitas("liab-123", { bayarNominal: 500 })).rejects.toThrow(
+      "melebihi sisa hutang saat ini"
+    );
+
+    // Verify DB row terbayar remains 700
+    expect(dbRow.terbayar).toBe(700);
   });
 });

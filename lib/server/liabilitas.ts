@@ -346,39 +346,60 @@ export async function bayarLiabilitas(
   id: string,
   input: BayarLiabilitasInput
 ): Promise<BayarLiabilitasResult> {
-  const liabilitas = await prisma.liabilitas.findUnique({ where: { id } });
-  if (!liabilitas) {
-    throw new LiabilitasError("Data liabilitas tidak ditemukan.", 404);
+  const amount = Number(input.bayarNominal);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new LiabilitasError("Nominal pembayaran harus berupa angka positif lebih dari 0.", 400);
   }
-
-  const { newTerbayar, newSisa, newStatus } = validateBayarLiabilitas(
-    { nominal: liabilitas.nominal, terbayar: liabilitas.terbayar },
-    input.bayarNominal
-  );
 
   const payDate = input.tanggalBayar ? new Date(input.tanggalBayar) : new Date();
   if (isNaN(payDate.getTime())) {
     throw new LiabilitasError("Tanggal bayar tidak valid.", 400);
   }
 
-  const dayStr = String(payDate.getUTCDate()).padStart(2, "0");
-  const monthStr = String(payDate.getUTCMonth() + 1).padStart(2, "0");
-  const yearStr = payDate.getUTCFullYear();
-  const payDateFormatted = `${dayStr}/${monthStr}/${yearStr}`;
-
-  const formattedAmount =
-    liabilitas.mataUang.toUpperCase() === "USD"
-      ? `$ ${input.bayarNominal.toLocaleString("en-US")}`
-      : `Rp ${input.bayarNominal.toLocaleString("id-ID")}`;
-
-  const logEntry = `[Bayar ${formattedAmount} tgl ${payDateFormatted}${
-    input.catatan && input.catatan.trim() ? `: ${input.catatan.trim()}` : ""
-  }]`;
-
-  const existingCatatan = liabilitas.catatan ? liabilitas.catatan.trim() : "";
-  const newCatatan = existingCatatan ? `${existingCatatan} ${logEntry}` : logEntry;
-
   const result = await prisma.$transaction(async (tx) => {
+    // SELECT ... FOR UPDATE mengunci baris & membaca ulang saldo terkini di dalam transaksi
+    // untuk mencegah race condition pada pembayaran paralel.
+    const rows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        nama: string;
+        kategori: string;
+        nominal: Prisma.Decimal | number;
+        terbayar: Prisma.Decimal | number;
+        mataUang: string;
+        catatan: string | null;
+      }>
+    >(
+      Prisma.sql`SELECT id, nama, kategori, nominal, terbayar, mataUang, catatan FROM Liabilitas WHERE id = ${id} FOR UPDATE`
+    );
+
+    const liabilitas = rows[0];
+    if (!liabilitas) {
+      throw new LiabilitasError("Data liabilitas tidak ditemukan.", 404);
+    }
+
+    const { newTerbayar, newSisa, newStatus } = validateBayarLiabilitas(
+      { nominal: liabilitas.nominal, terbayar: liabilitas.terbayar },
+      input.bayarNominal
+    );
+
+    const dayStr = String(payDate.getUTCDate()).padStart(2, "0");
+    const monthStr = String(payDate.getUTCMonth() + 1).padStart(2, "0");
+    const yearStr = payDate.getUTCFullYear();
+    const payDateFormatted = `${dayStr}/${monthStr}/${yearStr}`;
+
+    const formattedAmount =
+      liabilitas.mataUang.toUpperCase() === "USD"
+        ? `$ ${input.bayarNominal.toLocaleString("en-US")}`
+        : `Rp ${input.bayarNominal.toLocaleString("id-ID")}`;
+
+    const logEntry = `[Bayar ${formattedAmount} tgl ${payDateFormatted}${
+      input.catatan && input.catatan.trim() ? `: ${input.catatan.trim()}` : ""
+    }]`;
+
+    const existingCatatan = liabilitas.catatan ? liabilitas.catatan.trim() : "";
+    const newCatatan = existingCatatan ? `${existingCatatan} ${logEntry}` : logEntry;
+
     const updated = await tx.liabilitas.update({
       where: { id },
       data: {
@@ -440,16 +461,16 @@ export async function bayarLiabilitas(
       }
     }
 
-    return updated;
+    return { updated, newSisa };
   });
 
   return {
-    id: result.id,
-    nama: result.nama,
-    terbayar: Number(result.terbayar),
-    sisa: newSisa,
-    status: result.status,
-    catatan: result.catatan,
+    id: result.updated.id,
+    nama: result.updated.nama,
+    terbayar: Number(result.updated.terbayar),
+    sisa: result.newSisa,
+    status: result.updated.status,
+    catatan: result.updated.catatan,
   };
 }
 
