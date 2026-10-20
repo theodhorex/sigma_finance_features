@@ -1,0 +1,207 @@
+// Upload & parsing CSV/XLSX per tipe: pratinjau (tanpa tulis) -> simpan (satu transaksi per upload).
+// Dipakai POST /api/upload. Logika murni ada di siapkanUpload(); I/O database lewat konteks/PrismaClient yang disuntik.
+import { randomUUID } from "node:crypto";
+import type { PrismaClient } from "@prisma/client";
+import { kategorikan } from "./categorize";
+import { endOfMonth } from "./dates";
+import { jadwalPenyusutan } from "./depresiasi";
+import { assignFingerprints } from "./fingerprint";
+import {
+  jurnalLiabilitas, jurnalPenyusutan, jurnalPerolehanAset, jurnalTransaksiKas, jurnalTransfer, JurnalError, postJurnal, type JurnalGroup,
+} from "./jurnal";
+import { toIdr } from "./kurs";
+import {
+  parseAset, parseLiabilitas, parsePemasukan, parsePengeluaran, parsePindahAkun, type BarisGalat,
+} from "./parsers";
+import type { AkunRef, RuleLengkap, TipeUpload } from "./types";
+
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const FALLBACK_KATEGORI = "Lain-lain / Belum Terkategori";
+export const TIPE_UPLOAD: readonly TipeUpload[] = ["PEMASUKAN", "PENGELUARAN", "ASET", "PINDAH_AKUN", "LIABILITAS"];
+
+export interface KonteksUpload {
+  rules: RuleLengkap[]; // rule aktif semua tipe
+  akunByNama: Map<string, AkunRef>;
+  usdRate: number;
+  sekarang: Date;
+  /** Fingerprint (dari daftar) yang sudah ada di database untuk tipe ini. */
+  fingerprintAda: (type: TipeUpload, fps: string[]) => Promise<Set<string>>;
+  /** Kode aset (dari daftar) yang sudah dipakai di database. */
+  kodeAsetAda: (kode: string[]) => Promise<Set<string>>;
+}
+
+export interface BarisSiap {
+  excelRow: number;
+  id: string;
+  data: Record<string, unknown>; // siap untuk createMany (tanpa uploadBatchId)
+  groups: JurnalGroup[];
+  penyusutan: { id: string; asetId: string; tahun: number; bulan: number; nominal: number }[];
+}
+
+export interface HasilSiap {
+  type: TipeUpload;
+  totalRows: number;
+  rows: BarisSiap[];
+  errors: BarisGalat[];
+  duplikat: BarisGalat[];
+  dikategorikan: number; // baris yang kategori/lini bisnisnya diisi otomatis dari rule
+}
+
+const lewat = (e: unknown, errors: BarisGalat[], baris: number) => {
+  if (e instanceof JurnalError) errors.push({ baris, pesan: e.message });
+  else throw e;
+};
+
+export async function siapkanUpload(type: TipeUpload, buffer: Buffer, ctx: KonteksUpload): Promise<HasilSiap> {
+  const out: HasilSiap = { type, totalRows: 0, rows: [], errors: [], duplikat: [], dikategorikan: 0 };
+  const rulesTipe = ctx.rules.filter((r) => r.type === type);
+
+  if (type === "PEMASUKAN") {
+    const p = parsePemasukan(buffer);
+    out.errors.push(...p.errors);
+    out.totalRows = p.rows.length + p.errors.length;
+    const fps = assignFingerprints(p.rows, ({ data: d }) => ({ tanggal: d.tanggal, nominal: d.total, keterangan: d.keterangan, akun: d.akunTujuan }));
+    const ada = await ctx.fingerprintAda(type, fps);
+    p.rows.forEach(({ excelRow, data: d }, i) => {
+      if (ada.has(fps[i])) { out.duplikat.push({ baris: excelRow, pesan: "Sudah pernah diunggah (fingerprint sama)." }); return; }
+      const k = kategorikan(d.liniBisnis, d.keterangan, rulesTipe, type);
+      if (k.diterapkan) out.dikategorikan++;
+      const id = randomUUID();
+      try {
+        const groups = d.diterima > 0
+          ? [jurnalTransaksiKas({ tipe: "PEMASUKAN", id, tanggal: d.tanggal, nominal: toIdr(d.diterima, d.mataUang, ctx.usdRate), deskripsi: d.keterangan.slice(0, 191), rule: k.rule })]
+          : [];
+        out.rows.push({ excelRow, id, groups, penyusutan: [], data: { ...d, liniBisnis: k.nilai || FALLBACK_KATEGORI, fingerprint: fps[i], keterangan: d.keterangan, id } });
+      } catch (e) { lewat(e, out.errors, excelRow); }
+    });
+  } else if (type === "PENGELUARAN") {
+    const p = parsePengeluaran(buffer);
+    out.errors.push(...p.errors);
+    out.totalRows = p.rows.length + p.errors.length;
+    const fps = assignFingerprints(p.rows, ({ data: d }) => ({ tanggal: d.tanggal, nominal: d.nominal, keterangan: d.nama, akun: d.sumberAkun }));
+    const ada = await ctx.fingerprintAda(type, fps);
+    p.rows.forEach(({ excelRow, data: d }, i) => {
+      if (ada.has(fps[i])) { out.duplikat.push({ baris: excelRow, pesan: "Sudah pernah diunggah (fingerprint sama)." }); return; }
+      const k = kategorikan(d.kategori, d.nama, rulesTipe, type);
+      if (k.diterapkan) out.dikategorikan++;
+      const id = randomUUID();
+      try {
+        const groups = [jurnalTransaksiKas({ tipe: "PENGELUARAN", id, tanggal: d.tanggal, nominal: toIdr(d.nominal, d.mataUang, ctx.usdRate), deskripsi: d.nama.slice(0, 191), rule: k.rule })];
+        out.rows.push({ excelRow, id, groups, penyusutan: [], data: { ...d, kategori: k.nilai || FALLBACK_KATEGORI, fingerprint: fps[i], id } });
+      } catch (e) { lewat(e, out.errors, excelRow); }
+    });
+  } else if (type === "PINDAH_AKUN") {
+    const p = parsePindahAkun(buffer);
+    out.errors.push(...p.errors);
+    out.totalRows = p.rows.length + p.errors.length;
+    const fps = assignFingerprints(p.rows, ({ data: d }) => ({ tanggal: d.tanggal, nominal: d.nominal, keterangan: d.catatan, akun: `${d.dariAkun}>${d.keAkun}` }));
+    const ada = await ctx.fingerprintAda(type, fps);
+    p.rows.forEach(({ excelRow, data: d }, i) => {
+      if (ada.has(fps[i])) { out.duplikat.push({ baris: excelRow, pesan: "Sudah pernah diunggah (fingerprint sama)." }); return; }
+      const id = randomUUID();
+      try {
+        const keluar = toIdr(d.nominal, d.mataUangAsal, ctx.usdRate);
+        const masuk = d.nominalTujuan !== null ? toIdr(d.nominalTujuan, d.mataUangTujuan, ctx.usdRate)
+          : d.mataUangAsal === d.mataUangTujuan ? keluar : toIdr(d.nominal, d.mataUangTujuan, ctx.usdRate);
+        out.rows.push({ excelRow, id, penyusutan: [], groups: [jurnalTransfer({ id, tanggal: d.tanggal, dariAkun: d.dariAkun, keAkun: d.keAkun, nominalKeluar: keluar, nominalMasuk: masuk })], data: { ...d, fingerprint: fps[i], id } });
+      } catch (e) { lewat(e, out.errors, excelRow); }
+    });
+  } else if (type === "LIABILITAS") {
+    const p = parseLiabilitas(buffer);
+    out.errors.push(...p.errors);
+    out.totalRows = p.rows.length + p.errors.length;
+    p.rows.forEach(({ excelRow, data: d }) => {
+      const akun = ctx.akunByNama.get(d.kategori);
+      if (!akun || akun.kategoriNeraca !== "LIABILITAS") {
+        out.errors.push({ baris: excelRow, pesan: `Kategori "${d.kategori}" bukan KategoriTujuan LIABILITAS yang aktif.` });
+        return;
+      }
+      const id = randomUUID();
+      const sisa = toIdr(d.nominal - d.terbayar, d.mataUang, ctx.usdRate);
+      try {
+        out.rows.push({ excelRow, id, penyusutan: [], groups: sisa > 0 ? [jurnalLiabilitas({ id, tanggal: d.tanggal, kategori: d.kategori, sisa, nama: d.nama })] : [], data: { ...d, id } });
+      } catch (e) { lewat(e, out.errors, excelRow); }
+    });
+  } else {
+    const p = parseAset(buffer);
+    out.errors.push(...p.errors);
+    out.totalRows = p.rows.length + p.errors.length;
+    const kodeFile = new Set<string>();
+    const kodeDb = await ctx.kodeAsetAda(p.rows.map((r) => r.data.kode).filter((k): k is string => k !== null));
+    for (const { excelRow, data: d } of p.rows) {
+      if (d.kode !== null) {
+        if (kodeDb.has(d.kode) || kodeFile.has(d.kode)) { out.errors.push({ baris: excelRow, pesan: `Kode aset "${d.kode}" sudah dipakai (kode harus unik).` }); continue; }
+        kodeFile.add(d.kode);
+      }
+      const id = randomUUID();
+      const tanggal = d.tahunPembelian ?? new Date(Date.UTC(ctx.sekarang.getUTCFullYear(), ctx.sekarang.getUTCMonth(), ctx.sekarang.getUTCDate()));
+      try {
+        const groups: JurnalGroup[] = [jurnalPerolehanAset({ id, tanggal, hargaBeli: d.hargaBeli, nama: d.namaAset })];
+        const jadwal = jadwalPenyusutan(d, ctx.sekarang.getUTCFullYear(), ctx.sekarang.getUTCMonth() + 1);
+        const penyusutan = jadwal.map((j) => ({ id: randomUUID(), asetId: id, ...j }));
+        for (const s of penyusutan) groups.push(jurnalPenyusutan({ id: s.id, tanggal: endOfMonth(s.tahun, s.bulan), nominal: s.nominal, nama: d.namaAset }));
+        out.rows.push({ excelRow, id, groups, penyusutan, data: { ...d, id } });
+      } catch (e) { lewat(e, out.errors, excelRow); }
+    }
+  }
+  out.errors.sort((a, b) => a.baris - b.baris);
+  return out;
+}
+
+export interface HasilSimpan {
+  batchId: string;
+  status: "PROCESSED" | "FAILED";
+  totalRows: number;
+  successRows: number;
+  failedRows: number;
+  duplicateRows: number;
+  categorizedRows: number;
+  jurnalRows: number;
+}
+
+/** Simpan hasil siapkanUpload: UploadBatch + baris + jurnal dalam SATU transaksi. */
+export async function simpanUpload(db: PrismaClient, filename: string, h: HasilSiap, akunByNama: Map<string, AkunRef>): Promise<HasilSimpan> {
+  const batchId = randomUUID();
+  const aman = filename.replace(/[^a-zA-Z0-9._\-\s]/g, "_").slice(0, 191);
+  const errorDetails = [...h.errors, ...h.duplikat.map((d) => ({ ...d, pesan: `Dilewati: ${d.pesan}` }))].slice(0, 500);
+  const gagal = h.errors.length;
+
+  if (h.rows.length === 0) {
+    await db.uploadBatch.create({
+      data: { id: batchId, filename: aman, type: h.type, status: "FAILED", totalRows: h.totalRows, successRows: 0, failedRows: gagal, errorDetails: errorDetails as never },
+    });
+    return { batchId, status: "FAILED", totalRows: h.totalRows, successRows: 0, failedRows: gagal, duplicateRows: h.duplikat.length, categorizedRows: 0, jurnalRows: 0 };
+  }
+
+  let jurnalRows = 0;
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.uploadBatch.create({
+        data: { id: batchId, filename: aman, type: h.type, status: "PENDING", totalRows: h.totalRows, errorDetails: errorDetails as never },
+      });
+      const data = h.rows.map((r) => ({ ...r.data, uploadBatchId: batchId }));
+      const chunks = <T,>(a: T[]) => Array.from({ length: Math.ceil(a.length / 500) }, (_, i) => a.slice(i * 500, i * 500 + 500));
+      for (const c of chunks(data)) {
+        switch (h.type) {
+          case "PEMASUKAN": await tx.pemasukan.createMany({ data: c as never }); break;
+          case "PENGELUARAN": await tx.pengeluaran.createMany({ data: c as never }); break;
+          case "ASET": await tx.aset.createMany({ data: c as never }); break;
+          case "PINDAH_AKUN": await tx.pindahAkun.createMany({ data: c as never }); break;
+          case "LIABILITAS": await tx.liabilitas.createMany({ data: c as never }); break;
+        }
+      }
+      const susut = h.rows.flatMap((r) => r.penyusutan);
+      for (const c of chunks(susut)) await tx.penyusutanAset.createMany({ data: c });
+      jurnalRows = await postJurnal(tx, h.rows.flatMap((r) => r.groups), akunByNama);
+      await tx.uploadBatch.update({ where: { id: batchId }, data: { status: "PROCESSED", successRows: h.rows.length, failedRows: gagal } });
+    }, { timeout: 120_000, maxWait: 15_000 });
+  } catch (e) {
+    // transaksi di-rollback: catat batch gagal agar muncul di riwayat upload
+    await db.uploadBatch.create({
+      data: { id: randomUUID(), filename: aman, type: h.type, status: "FAILED", totalRows: h.totalRows, successRows: 0, failedRows: h.totalRows,
+        errorDetails: [{ baris: 0, pesan: e instanceof Error ? e.message.slice(0, 300) : "Gagal menyimpan." }] as never },
+    });
+    throw e;
+  }
+  return { batchId, status: "PROCESSED", totalRows: h.totalRows, successRows: h.rows.length, failedRows: gagal, duplicateRows: h.duplikat.length, categorizedRows: h.dikategorikan, jurnalRows };
+}
