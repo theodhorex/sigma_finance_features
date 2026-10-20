@@ -19,12 +19,12 @@ export default function PindahAkunTable({ rows, monthLabel }: Props) {
       }}
     >
       <colgroup>
-        <col className="w-[6.5rem]" />
-        <col className="w-[11rem]" />
-        <col className="w-[3rem]" />
-        <col className="w-[11rem]" />
-        <col className="w-[9.5rem]" />
-        <col className="min-w-[12rem]" />
+        <col className="w-[5.5rem]" />
+        <col />
+        <col className="w-[2.5rem]" />
+        <col />
+        <col className="w-[8.5rem]" />
+        <col className="hidden xl:table-cell w-[11rem]" />
       </colgroup>
       <thead>
         <tr>
@@ -32,8 +32,8 @@ export default function PindahAkunTable({ rows, monthLabel }: Props) {
           <th scope="col">Akun Asal</th>
           <th scope="col" className="text-center">Arah</th>
           <th scope="col">Akun Tujuan</th>
-          <th scope="col" className="num">Nominal Transfer</th>
-          <th scope="col" className="pr-5!">Catatan</th>
+          <th scope="col" className="num pr-5! xl:pr-3">Nominal Transfer</th>
+          <th scope="col" className="pr-5! hidden xl:table-cell">Catatan</th>
         </tr>
       </thead>
       <tbody>
@@ -64,8 +64,13 @@ export default function PindahAkunTable({ rows, monthLabel }: Props) {
                     <span className="badge bg-warn/15 text-warn text-[10px] shrink-0">USD</span>
                   )}
                 </div>
+                {r.catatan && (
+                  <span className="block truncate text-[10px] text-muted xl:hidden font-normal mt-0.5" title={r.catatan}>
+                    {r.catatan}
+                  </span>
+                )}
               </td>
-              <td className="num text-xs">
+              <td className="num text-xs pr-5! xl:pr-3">
                 {isUsdAsal ? (
                   <div className="flex flex-col items-end leading-tight">
                     <span className="font-semibold text-warn">{formatUsd(r.nominal)}</span>
@@ -75,7 +80,7 @@ export default function PindahAkunTable({ rows, monthLabel }: Props) {
                   <span className="font-medium text-warn">{formatRupiah(r.nominal)}</span>
                 )}
               </td>
-              <td className="pr-5! truncate text-xs text-muted" title={r.catatan || "—"}>
+              <td className="pr-5! truncate text-xs text-muted hidden xl:table-cell" title={r.catatan || "—"}>
                 {r.catatan || <span aria-hidden="true">—</span>}
               </td>
             </tr>

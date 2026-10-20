@@ -24,25 +24,25 @@ export default function PemasukanTable({ rows, monthLabel }: Props) {
       }}
     >
       <colgroup>
-        <col className="w-[6.5rem]" />
-        <col className="min-w-[12rem]" />
-        <col className="w-[9.5rem]" />
-        <col className="w-[6.5rem]" />
-        <col className="w-[4.5rem]" />
-        <col className="w-[8.5rem]" />
-        <col className="w-[8.5rem]" />
-        <col className="w-[8rem]" />
+        <col className="hidden w-[5.5rem] sm:table-cell" />
+        <col />
+        <col className="hidden xl:table-cell w-[7.5rem]" />
+        <col className="hidden xl:table-cell w-[6.5rem]" />
+        <col className="hidden xl:table-cell w-[3.5rem]" />
+        <col className="hidden w-[7.5rem] md:table-cell" />
+        <col className="hidden w-[7.5rem] md:table-cell" />
         <col className="w-[7rem]" />
+        <col className="w-[6.5rem]" />
       </colgroup>
       <thead>
         <tr>
-          <th scope="col" className="pl-5!">Tanggal</th>
+          <th scope="col" className="hidden pl-5! sm:table-cell">Tanggal</th>
           <th scope="col">Keterangan</th>
-          <th scope="col">Lini Bisnis</th>
-          <th scope="col">Akun Tujuan</th>
-          <th scope="col">Mata Uang</th>
-          <th scope="col" className="num">Total</th>
-          <th scope="col" className="num">Diterima</th>
+          <th scope="col" className="hidden xl:table-cell">Lini Bisnis</th>
+          <th scope="col" className="hidden xl:table-cell">Akun Tujuan</th>
+          <th scope="col" className="hidden xl:table-cell">Mata Uang</th>
+          <th scope="col" className="num hidden md:table-cell">Total</th>
+          <th scope="col" className="num hidden md:table-cell">Diterima</th>
           <th scope="col" className="num">Sisa</th>
           <th scope="col" className="pr-5! text-center">Status</th>
         </tr>
@@ -51,10 +51,11 @@ export default function PemasukanTable({ rows, monthLabel }: Props) {
         {rows.map((r) => {
           const isUsd = r.mataUang.toUpperCase() === "USD";
           const st = STATUS_BADGE[r.status] ?? { label: r.status, cls: "bg-surface-2 text-muted" };
+          const secondaryMeta = [r.liniBisnis, r.akunTujuan].filter(Boolean).join(" · ");
 
           return (
             <tr key={r.id}>
-              <td className="pl-5! text-muted text-xs">
+              <td className="hidden pl-5! text-muted text-xs sm:table-cell">
                 {formatDate(r.tanggal)}
               </td>
               <th
@@ -62,20 +63,25 @@ export default function PemasukanTable({ rows, monthLabel }: Props) {
                 className="truncate text-xs font-medium text-fg"
                 title={r.keterangan}
               >
-                {r.keterangan}
+                <span className="block truncate">{r.keterangan}</span>
+                {secondaryMeta && (
+                  <span className="block truncate text-[10px] text-muted xl:hidden font-normal mt-0.5" title={secondaryMeta}>
+                    {secondaryMeta}
+                  </span>
+                )}
               </th>
-              <td className="truncate text-xs text-muted" title={r.liniBisnis || "—"}>
+              <td className="hidden xl:table-cell truncate text-xs text-muted" title={r.liniBisnis || "—"}>
                 {r.liniBisnis || <span aria-hidden="true">—</span>}
               </td>
-              <td className="truncate text-xs text-muted" title={r.akunTujuan || "—"}>
+              <td className="hidden xl:table-cell truncate text-xs text-muted" title={r.akunTujuan || "—"}>
                 {r.akunTujuan || <span aria-hidden="true">—</span>}
               </td>
-              <td className="text-xs">
+              <td className="hidden xl:table-cell text-xs">
                 <span className={`badge ${isUsd ? "bg-warn/15 text-warn" : "bg-surface-2 text-muted"}`}>
                   {r.mataUang}
                 </span>
               </td>
-              <td className="num text-xs">
+              <td className="num hidden text-xs md:table-cell">
                 {isUsd ? (
                   <div className="flex flex-col items-end leading-tight">
                     <span className="font-semibold text-fg">{formatUsd(r.total)}</span>
@@ -85,7 +91,7 @@ export default function PemasukanTable({ rows, monthLabel }: Props) {
                   <span className="font-medium text-fg">{formatRupiah(r.total)}</span>
                 )}
               </td>
-              <td className="num text-xs">
+              <td className="num hidden text-xs md:table-cell">
                 {isUsd ? (
                   <div className="flex flex-col items-end leading-tight">
                     <span className="font-semibold text-ok">{formatUsd(r.diterima)}</span>

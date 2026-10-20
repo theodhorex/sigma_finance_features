@@ -18,32 +18,33 @@ export default function PengeluaranTable({ rows, monthLabel }: Props) {
       }}
     >
       <colgroup>
-        <col className="w-[6.5rem]" />
-        <col className="min-w-[12rem]" />
-        <col className="w-[8.5rem]" />
-        <col className="w-[7.5rem]" />
-        <col className="w-[4.5rem]" />
-        <col className="w-[9rem]" />
-        <col className="w-[10rem]" />
+        <col className="hidden w-[5.5rem] sm:table-cell" />
+        <col />
+        <col className="hidden w-[9.5rem] sm:table-cell" />
+        <col className="hidden xl:table-cell w-[7.5rem]" />
+        <col className="hidden xl:table-cell w-[3.5rem]" />
+        <col className="w-[8rem]" />
+        <col className="hidden xl:table-cell w-[9.5rem]" />
       </colgroup>
       <thead>
         <tr>
-          <th scope="col" className="pl-5!">Tanggal</th>
+          <th scope="col" className="hidden pl-5! sm:table-cell">Tanggal</th>
           <th scope="col">Nama Transaksi</th>
-          <th scope="col">Kategori</th>
-          <th scope="col">Sumber Akun</th>
-          <th scope="col">Mata Uang</th>
-          <th scope="col" className="num">Nominal</th>
-          <th scope="col" className="pr-5!">Catatan</th>
+          <th scope="col" className="hidden sm:table-cell">Kategori</th>
+          <th scope="col" className="hidden xl:table-cell">Sumber Akun</th>
+          <th scope="col" className="hidden xl:table-cell">Mata Uang</th>
+          <th scope="col" className="num pr-5! xl:pr-3">Nominal</th>
+          <th scope="col" className="pr-5! hidden xl:table-cell">Catatan</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((r) => {
           const isUsd = r.mataUang.toUpperCase() === "USD";
+          const secondaryMeta = [r.sumberAkun, r.catatan || r.project].filter(Boolean).join(" · ");
 
           return (
             <tr key={r.id}>
-              <td className="pl-5! text-muted text-xs">
+              <td className="hidden pl-5! text-muted text-xs sm:table-cell">
                 {formatDate(r.tanggal)}
               </td>
               <th
@@ -51,22 +52,30 @@ export default function PengeluaranTable({ rows, monthLabel }: Props) {
                 className="truncate text-xs font-medium text-fg"
                 title={r.nama}
               >
-                {r.nama}
+                <span className="block truncate">{r.nama}</span>
+                {secondaryMeta && (
+                  <span className="block truncate text-[10px] text-muted xl:hidden font-normal mt-0.5" title={secondaryMeta}>
+                    {secondaryMeta}
+                  </span>
+                )}
               </th>
-              <td className="truncate text-xs" title={r.kategori || "—"}>
-                <span className="badge bg-bad/10 text-bad">
+              <td className="hidden truncate text-xs sm:table-cell" title={r.kategori || "—"}>
+                <span
+                  className="badge max-w-full truncate inline-block align-middle bg-bad/10 text-bad"
+                  title={r.kategori || undefined}
+                >
                   {r.kategori || <span aria-hidden="true">—</span>}
                 </span>
               </td>
-              <td className="truncate text-xs text-muted" title={r.sumberAkun || "—"}>
+              <td className="hidden xl:table-cell truncate text-xs text-muted" title={r.sumberAkun || "—"}>
                 {r.sumberAkun || <span aria-hidden="true">—</span>}
               </td>
-              <td className="text-xs">
+              <td className="hidden xl:table-cell text-xs">
                 <span className={`badge ${isUsd ? "bg-warn/15 text-warn" : "bg-surface-2 text-muted"}`}>
                   {r.mataUang}
                 </span>
               </td>
-              <td className="num text-xs">
+              <td className="num text-xs pr-5! xl:pr-3">
                 {isUsd ? (
                   <div className="flex flex-col items-end leading-tight">
                     <span className="font-semibold text-bad">{formatUsd(r.nominal)}</span>
@@ -76,7 +85,7 @@ export default function PengeluaranTable({ rows, monthLabel }: Props) {
                   <span className="font-medium text-bad">{formatRupiah(r.nominal)}</span>
                 )}
               </td>
-              <td className="pr-5! truncate text-xs text-muted" title={r.catatan || r.project || "—"}>
+              <td className="pr-5! truncate text-xs text-muted hidden xl:table-cell" title={r.catatan || r.project || "—"}>
                 {r.catatan || r.project || <span aria-hidden="true">—</span>}
               </td>
             </tr>
