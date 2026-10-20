@@ -18,7 +18,9 @@ const FinancialChart = dynamic(() => import("./FinancialChart"), {
 
 function DataTable({ data }: { data: ChartResponse }) {
   return (
-    <table className="sr-only">
+    // Pembungkus yang di-sr-only: tabel dengan sr-only sendiri tetap melebar (tinggi 1px diabaikan) dan memanjangkan halaman.
+    <div className="sr-only">
+    <table>
       <caption>Data grafik keuangan</caption>
       <thead><tr><th scope="col">Periode</th><th scope="col">Pemasukan</th><th scope="col">Pengeluaran</th></tr></thead>
       <tbody>
@@ -27,6 +29,7 @@ function DataTable({ data }: { data: ChartResponse }) {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 
