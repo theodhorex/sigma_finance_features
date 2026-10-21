@@ -4,38 +4,56 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import ThemeToggle from "./ThemeToggle";
-import { Bell, Box, Close, FileUp, Grid, Menu, Swap, Tag, TrendDown, TrendUp, User } from "./icons";
-
-const MENU = [
-  { label: "Dashboard", href: "/", icon: Grid },
-  { label: "Pencatatan", href: "/pencatatan", icon: FileUp },
-  { label: "Pemasukan", href: "/pemasukan", icon: TrendUp },
-  { label: "Pengeluaran", href: "/pengeluaran", icon: TrendDown },
-  { label: "Total Aset bersih dan Penyusutan", href: "/aset-bersih", icon: Box },
-  { label: "Pindah Akun", href: "/pindah-akun", icon: Swap },
-  { label: "Rules Kategori", href: "/rules-kategori", icon: Tag },
-];
+import { Close, FileUp, Grid, Menu, Swap, Tag, TrendDown, TrendUp } from "./icons";
+import { buildSidebar } from "./sidebarModel";
 
 const TITLES: Record<string, [string, string]> = {
   "/": ["Dashboard", "Ringkasan keuangan dan aktivitas terkini"],
 };
 
-const PILAR_LABEL: Record<string, string> = { aset: "Aset", liabilitas: "Liabilitas", ekuitas: "Ekuitas" };
-const titleCase = (slug: string) => slug.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+const STATIC_TITLES: Record<string, string> = {
+  "/pencatatan": "Pencatatan",
+  "/pemasukan": "Pemasukan",
+  "/pengeluaran": "Pengeluaran",
+  "/pindah-akun": "Pindah Akun",
+  "/rules-kategori": "Aturan Kategorisasi",
+  "/aset": "Aset",
+  "/aset-bersih": "Aset Bersih",
+  "/aset/inventaris": "Aset · Inventaris dan Penyusutan",
+};
 
-/** Judul bar atas untuk rute di luar MENU: /liabilitas, /aset/<slug>, /neraca/<pilar>. */
-function routeTitle(pathname: string): string {
-  const [first, second] = pathname.split("/").filter(Boolean);
+const PILAR_LABEL: Record<string, string> = {
+  aset: "Aset",
+  liabilitas: "Liabilitas",
+  ekuitas: "Ekuitas",
+};
+
+const titleCase = (slug: string) =>
+  slug
+    .split("-")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+
+/** Judul bar atas untuk rute dinamis: /liabilitas, /aset/<slug>, /neraca/<pilar>. */
+export function routeTitle(pathname: string): string {
+  const cleanPath = pathname.split("?")[0].replace(/\/+$/, "") || "/";
+  if (cleanPath === "/aset") return "Aset";
+  if (cleanPath === "/aset/inventaris") return "Aset · Inventaris dan Penyusutan";
+  const [first, second] = cleanPath.split("/").filter(Boolean);
   if (first === "neraca" && second && PILAR_LABEL[second]) return `Neraca ${PILAR_LABEL[second]}`;
   if (first && PILAR_LABEL[first]) return second ? `${PILAR_LABEL[first]} · ${titleCase(second)}` : PILAR_LABEL[first];
   return "SIGMA";
 }
 
+const SIDEBAR_STRUCTURE = buildSidebar();
+const INPUT_GROUP = SIDEBAR_STRUCTURE.groups.find((g) => g.id === "input-data");
+const TRANSAKSI_GROUP = SIDEBAR_STRUCTURE.groups.find((g) => g.id === "transaksi");
+
 export default function AppShell({ nav, children }: { nav: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const [title, subtitle] = TITLES[pathname] ?? [
-    MENU.find((m) => m.href === pathname)?.label ?? routeTitle(pathname),
+    STATIC_TITLES[pathname] ?? routeTitle(pathname),
     "",
   ];
 
@@ -51,7 +69,7 @@ export default function AppShell({ nav, children }: { nav: ReactNode; children: 
     <div className="min-h-screen lg:pl-[255px]">
       <a
         href="#konten"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-pill focus:px-4 focus:py-2 focus:font-semibold focus:text-pill-fg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[var(--radius-ctl)] focus:bg-pill focus:px-4 focus:py-2 focus:font-semibold focus:text-pill-fg"
       >
         Lewati ke konten utama
       </a>
@@ -69,68 +87,134 @@ export default function AppShell({ nav, children }: { nav: ReactNode; children: 
           open ? "translate-x-0" : "max-lg:invisible -translate-x-full"
         }`}
       >
-        <div className="flex items-start justify-between px-6 pt-6 pb-4">
-          <div>
-            <p className="text-3xl leading-none font-extrabold tracking-wide">SIGMA</p>
-            <p className="mt-1 text-sm font-medium tracking-[0.3em] text-muted">ICHIBOT</p>
+        {/* Kepala sidebar dipadatkan menjadi tinggi 60px */}
+        <div className="flex h-[60px] items-center justify-between px-5">
+          <div className="flex items-baseline gap-2">
+            <p className="text-xl font-extrabold tracking-wide">SIGMA</p>
+            <p className="text-xs font-semibold tracking-[0.25em] text-muted">ICHIBOT</p>
           </div>
           <button
             type="button"
-            className="grid size-10 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg lg:hidden"
+            className="grid size-9 place-items-center rounded-[var(--radius-ctl)] text-muted hover:bg-surface-2 hover:text-fg lg:hidden"
             onClick={() => setOpen(false)}
             aria-label="Tutup menu"
           >
-            <Close />
+            <Close className="size-5" />
           </button>
         </div>
+
         <nav
           className="flex-1 overflow-y-auto px-3 pb-4"
           aria-label="Menu"
-          // Tautan mana pun di dalam menu (termasuk grup Neraca) menutup drawer di layar kecil.
+          // Tautan mana pun di dalam menu menutup drawer di layar kecil.
           onClick={(e) => {
             if ((e.target as HTMLElement).closest("a")) setOpen(false);
           }}
         >
+          {/* 1. Dashboard di atas tanpa judul kelompok */}
           <ul className="space-y-1">
-            {MENU.map((m) => {
-              const active = pathname === m.href;
-              const Ico = m.icon;
-              return (
-                <li key={m.href}>
-                  <Link
-                    href={m.href}
-                    onClick={() => setOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex items-center gap-3 rounded-[var(--radius-ctl)] px-4 py-2.5 text-sm font-medium transition-colors ${
-                      active
-                        ? "bg-pill text-pill-fg"
-                        : "text-muted hover:bg-surface-2 hover:text-fg"
-                    }`}
-                  >
-                    <Ico className="size-5 shrink-0" />
-                    <span className="min-w-0 leading-snug">{m.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
+            <li>
+              <Link
+                href="/"
+                aria-current={pathname === "/" ? "page" : undefined}
+                className={`flex items-center gap-3 rounded-[var(--radius-ctl)] px-4 py-2 text-sm font-medium transition-colors ${
+                  pathname === "/"
+                    ? "bg-pill text-pill-fg"
+                    : "text-muted hover:bg-surface-2 hover:text-fg"
+                }`}
+              >
+                <Grid className="size-5 shrink-0" />
+                <span className="min-w-0 leading-snug">Dashboard</span>
+              </Link>
+            </li>
           </ul>
-          <p className="mt-6 mb-2 px-4 text-xs font-semibold tracking-widest text-muted">
-            NERACA &amp; KATEGORI TUJUAN
-          </p>
+
+          {/* 2. Kelompok Input Data */}
+          {INPUT_GROUP && INPUT_GROUP.items && (
+            <div className="mt-4 pt-1">
+              <p className="mb-1.5 px-4 text-xs font-semibold tracking-widest text-muted">
+                {INPUT_GROUP.title}
+              </p>
+              <ul className="space-y-1">
+                {INPUT_GROUP.items.map((item) => {
+                  const active = pathname === item.href;
+                  const Ico = item.icon === "Tag" ? Tag : FileUp;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        title={item.title}
+                        aria-current={active ? "page" : undefined}
+                        className={`flex items-center gap-3 rounded-[var(--radius-ctl)] px-4 py-2 text-sm font-medium transition-colors ${
+                          active
+                            ? "bg-pill text-pill-fg"
+                            : "text-muted hover:bg-surface-2 hover:text-fg"
+                        }`}
+                      >
+                        <Ico className="size-5 shrink-0" />
+                        <span className="min-w-0 leading-snug">{item.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {/* 3. Kelompok Transaksi */}
+          {TRANSAKSI_GROUP && TRANSAKSI_GROUP.items && (
+            <div className="mt-4 pt-1">
+              <p className="mb-1.5 px-4 text-xs font-semibold tracking-widest text-muted">
+                {TRANSAKSI_GROUP.title}
+              </p>
+              <ul className="space-y-1">
+                {TRANSAKSI_GROUP.items.map((item) => {
+                  const active = pathname === item.href;
+                  const Ico =
+                    item.icon === "TrendUp"
+                      ? TrendUp
+                      : item.icon === "TrendDown"
+                      ? TrendDown
+                      : Swap;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        title={item.title}
+                        aria-current={active ? "page" : undefined}
+                        className={`flex items-center gap-3 rounded-[var(--radius-ctl)] px-4 py-2 text-sm font-medium transition-colors ${
+                          active
+                            ? "bg-pill text-pill-fg"
+                            : "text-muted hover:bg-surface-2 hover:text-fg"
+                        }`}
+                      >
+                        <Ico className="size-5 shrink-0" />
+                        <span className="min-w-0 leading-snug">{item.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {/* 4. Kelompok Posisi Keuangan (dari NavGroups via SidebarNav) */}
           {nav}
         </nav>
-        <div className="border-t border-line px-6 py-4 text-xs leading-4 text-muted">
-          <p className="font-semibold tracking-wider">
-            SISTEM INFORMASI MANAJERIAL &amp; ADMINISTRASI ICHIBOT
-          </p>
-          <p>Powered by Ichibot 2026</p>
+
+        {/* Kaki sidebar satu baris ringkas dengan teks lengkap sebagai atribut title */}
+        <div
+          title="SISTEM INFORMASI MANAJERIAL & ADMINISTRASI ICHIBOT · Powered by Ichibot 2026"
+          className="border-t border-line px-5 py-3 text-xs text-muted"
+        >
+          <p className="truncate font-medium">SIGMA Ichibot 2026</p>
         </div>
       </aside>
 
       <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-line bg-bg/90 px-4 py-3.5 backdrop-blur sm:gap-3 sm:px-8">
         <button
           type="button"
-          className="grid size-10 shrink-0 place-items-center rounded-lg border border-line hover:bg-surface-2 lg:hidden"
+          className="grid size-10 shrink-0 place-items-center rounded-[var(--radius-ctl)] border border-line hover:bg-surface-2 lg:hidden"
           onClick={() => setOpen(true)}
           aria-label="Buka menu"
           aria-expanded={open}
@@ -143,27 +227,11 @@ export default function AppShell({ nav, children }: { nav: ReactNode; children: 
           {subtitle && <p className="truncate text-xs text-muted sm:text-sm">{subtitle}</p>}
         </div>
         <ThemeToggle />
-        <button
-          type="button"
-          aria-label="Notifikasi"
-          className="grid size-10 shrink-0 place-items-center rounded-full border border-line bg-surface transition-colors hover:bg-surface-2"
-        >
-          <Bell />
-        </button>
-        <div className="flex items-center gap-3">
-          <div className="hidden text-right sm:block">
-            <p className="text-sm font-semibold">Admin Ichibot</p>
-            <p className="text-xs tracking-wider text-muted">INTERNAL</p>
-          </div>
-          <div
-            className="grid size-10 shrink-0 place-items-center rounded-full bg-violet/20 text-violet"
-            aria-hidden="true"
-          >
-            <User />
-          </div>
-        </div>
       </header>
-      <main id="konten" tabIndex={-1} className="mx-auto w-full max-w-[1600px] px-4 py-6 outline-none sm:px-8 sm:py-8">{children}</main>
+
+      <main id="konten" tabIndex={-1} className="mx-auto w-full max-w-[1600px] px-4 py-6 outline-none sm:px-8 sm:py-8">
+        {children}
+      </main>
     </div>
   );
 }
