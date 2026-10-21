@@ -1,6 +1,6 @@
 import { formatDate, formatRupiah, formatUsd } from "@/lib/format";
 import type { PemasukanRow } from "@/lib/types/pemasukan";
-import ListTableWrap from "@/app/components/list/ListTableWrap";
+import { DataTableWrap } from "@/app/components/ui/DataTableWrap";
 
 interface Props {
   rows: PemasukanRow[];
@@ -15,13 +15,16 @@ const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
 
 export default function PemasukanTable({ rows, monthLabel }: Props) {
   return (
-    <ListTableWrap
-      ariaLabel={`Tabel transaksi pemasukan periode ${monthLabel}`}
+    <DataTableWrap
+      accessibleLabel={`Tabel transaksi pemasukan periode ${monthLabel}`}
+      scrollHintText=""
       isEmpty={rows.length === 0}
-      emptyProps={{
-        title: "Tidak ada transaksi ditemukan",
-        description: "Coba sesuaikan bulan, tahun, atau filter pencarian Anda.",
-      }}
+      emptyComponent={
+        <div role="status" className="p-8 text-center text-sm text-muted">
+          <p className="text-base font-semibold text-fg">Tidak ada transaksi ditemukan</p>
+          <p className="mt-1 text-xs text-muted">Coba sesuaikan bulan, tahun, atau filter pencarian Anda.</p>
+        </div>
+      }
     >
       <thead>
         <tr>
@@ -114,6 +117,6 @@ export default function PemasukanTable({ rows, monthLabel }: Props) {
           );
         })}
       </tbody>
-    </ListTableWrap>
+    </DataTableWrap>
   );
 }

@@ -1,6 +1,6 @@
 import { formatDate, formatRupiah, formatUsd } from "@/lib/format";
 import type { PengeluaranRow } from "@/lib/types/pengeluaran";
-import ListTableWrap from "@/app/components/list/ListTableWrap";
+import { DataTableWrap } from "@/app/components/ui/DataTableWrap";
 
 interface Props {
   rows: PengeluaranRow[];
@@ -9,32 +9,26 @@ interface Props {
 
 export default function PengeluaranTable({ rows, monthLabel }: Props) {
   return (
-    <ListTableWrap
-      ariaLabel={`Tabel transaksi pengeluaran periode ${monthLabel}`}
+    <DataTableWrap
+      accessibleLabel={`Tabel transaksi pengeluaran periode ${monthLabel}`}
+      scrollHintText=""
       isEmpty={rows.length === 0}
-      emptyProps={{
-        title: "Tidak ada transaksi pengeluaran ditemukan",
-        description: "Coba sesuaikan bulan, tahun, atau filter pencarian Anda.",
-      }}
+      emptyComponent={
+        <div role="status" className="p-8 text-center text-sm text-muted">
+          <p className="text-base font-semibold text-fg">Tidak ada transaksi pengeluaran ditemukan</p>
+          <p className="mt-1 text-xs text-muted">Coba sesuaikan bulan, tahun, atau filter pencarian Anda.</p>
+        </div>
+      }
     >
-      <colgroup>
-        <col className="hidden w-[5.5rem] sm:table-cell" />
-        <col />
-        <col className="hidden w-[9.5rem] sm:table-cell" />
-        <col className="hidden xl:table-cell w-[7.5rem]" />
-        <col className="hidden xl:table-cell w-[3.5rem]" />
-        <col className="w-[8rem]" />
-        <col className="hidden xl:table-cell w-[9.5rem]" />
-      </colgroup>
       <thead>
         <tr>
-          <th scope="col" className="hidden pl-5! sm:table-cell">Tanggal</th>
-          <th scope="col">Nama Transaksi</th>
-          <th scope="col" className="hidden sm:table-cell">Kategori</th>
-          <th scope="col" className="hidden xl:table-cell">Sumber Akun</th>
-          <th scope="col" className="hidden xl:table-cell">Mata Uang</th>
-          <th scope="col" className="num pr-5! xl:pr-3">Nominal</th>
-          <th scope="col" className="pr-5! hidden xl:table-cell">Catatan</th>
+          <th scope="col" className="hidden w-[5.5rem] pl-5! sm:table-cell">Tanggal</th>
+          <th scope="col" className="pl-5! sm:pl-2">Nama Transaksi</th>
+          <th scope="col" className="hidden w-[9.5rem] sm:table-cell">Kategori</th>
+          <th scope="col" className="hidden w-[7.5rem] xl:table-cell">Sumber Akun</th>
+          <th scope="col" className="hidden w-[4.5rem] xl:table-cell">Mata Uang</th>
+          <th scope="col" className="num w-[8rem] pr-5! xl:pr-3">Nominal</th>
+          <th scope="col" className="hidden w-[9.5rem] pr-5! xl:table-cell">Catatan</th>
         </tr>
       </thead>
       <tbody>
@@ -49,7 +43,7 @@ export default function PengeluaranTable({ rows, monthLabel }: Props) {
               </td>
               <th
                 scope="row"
-                className="truncate text-xs font-medium text-fg"
+                className="truncate pl-5! text-xs font-medium text-fg sm:pl-2"
                 title={r.nama}
               >
                 <span className="block truncate">{r.nama}</span>
@@ -92,6 +86,6 @@ export default function PengeluaranTable({ rows, monthLabel }: Props) {
           );
         })}
       </tbody>
-    </ListTableWrap>
+    </DataTableWrap>
   );
 }

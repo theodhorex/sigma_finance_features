@@ -1,6 +1,6 @@
 import { formatDate, formatRupiah, formatUsd } from "@/lib/format";
 import type { PindahAkunRow } from "@/lib/types/pindah-akun";
-import ListTableWrap from "@/app/components/list/ListTableWrap";
+import { DataTableWrap } from "@/app/components/ui/DataTableWrap";
 import { ArrowRightIcon } from "@/app/components/list/icons";
 
 interface Props {
@@ -10,30 +10,25 @@ interface Props {
 
 export default function PindahAkunTable({ rows, monthLabel }: Props) {
   return (
-    <ListTableWrap
-      ariaLabel={`Tabel transaksi pindah akun periode ${monthLabel}`}
+    <DataTableWrap
+      accessibleLabel={`Tabel transaksi pindah akun periode ${monthLabel}`}
+      scrollHintText=""
       isEmpty={rows.length === 0}
-      emptyProps={{
-        title: "Tidak ada transaksi pindah akun ditemukan",
-        description: "Coba sesuaikan bulan, tahun, atau filter pencarian Anda.",
-      }}
+      emptyComponent={
+        <div role="status" className="p-8 text-center text-sm text-muted">
+          <p className="text-base font-semibold text-fg">Tidak ada transaksi pindah akun ditemukan</p>
+          <p className="mt-1 text-xs text-muted">Coba sesuaikan bulan, tahun, atau filter pencarian Anda.</p>
+        </div>
+      }
     >
-      <colgroup>
-        <col className="w-[5.5rem]" />
-        <col />
-        <col className="w-[2.5rem]" />
-        <col />
-        <col className="w-[8.5rem]" />
-        <col className="hidden xl:table-cell w-[11rem]" />
-      </colgroup>
       <thead>
         <tr>
-          <th scope="col" className="pl-5!">Tanggal</th>
-          <th scope="col">Akun Asal</th>
-          <th scope="col" className="text-center">Arah</th>
-          <th scope="col">Akun Tujuan</th>
-          <th scope="col" className="num pr-5! xl:pr-3">Nominal Transfer</th>
-          <th scope="col" className="pr-5! hidden xl:table-cell">Catatan</th>
+          <th scope="col" className="w-[5.5rem] pl-5!">Tanggal</th>
+          <th scope="col" className="pl-2">Akun Asal</th>
+          <th scope="col" className="w-[3rem] text-center">Arah</th>
+          <th scope="col" className="pl-2">Akun Tujuan</th>
+          <th scope="col" className="num w-[8.5rem] pr-5! xl:pr-3">Nominal Transfer</th>
+          <th scope="col" className="hidden w-[11rem] pr-5! xl:table-cell">Catatan</th>
         </tr>
       </thead>
       <tbody>
@@ -46,7 +41,7 @@ export default function PindahAkunTable({ rows, monthLabel }: Props) {
               <td className="pl-5! text-muted text-xs">
                 {formatDate(r.tanggal)}
               </td>
-              <td className="text-xs font-medium text-fg">
+              <td className="text-xs font-medium text-fg pl-2">
                 <div className="flex items-center gap-1.5 truncate">
                   <span className="truncate">{r.dariAkun}</span>
                   {isUsdAsal && (
@@ -57,7 +52,7 @@ export default function PindahAkunTable({ rows, monthLabel }: Props) {
               <td className="text-center text-muted">
                 <ArrowRightIcon className="mx-auto size-3.5 text-warn/80" />
               </td>
-              <td className="text-xs font-medium text-fg">
+              <td className="text-xs font-medium text-fg pl-2">
                 <div className="flex items-center gap-1.5 truncate">
                   <span className="truncate">{r.keAkun}</span>
                   {isUsdTujuan && (
@@ -87,6 +82,6 @@ export default function PindahAkunTable({ rows, monthLabel }: Props) {
           );
         })}
       </tbody>
-    </ListTableWrap>
+    </DataTableWrap>
   );
 }

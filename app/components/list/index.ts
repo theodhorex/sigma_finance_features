@@ -6,5 +6,11 @@ export { default as ListMonthYearSelect, type ListMonthYearSelectProps } from ".
 export { default as ListFilterSelect, type ListFilterSelectProps } from "./ListFilterSelect";
 export { default as ListSearchInput, type ListSearchInputProps } from "./ListSearchInput";
 export { default as ListSkeleton, type ListSkeletonProps } from "./ListSkeleton";
+export {
+  default as ListFilterBar,
+  type ListFilterBarProps,
+  type ListFilterFieldConfig,
+  type ListFilterSearchConfig,
+} from "./ListFilterBar";
 export * from "./icons";
 export * from "./helpers";

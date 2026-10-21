@@ -1,34 +1,40 @@
+import { formatRupiah } from "@/lib/format";
 import type { PemasukanMeta } from "@/lib/types/pemasukan";
-import ListSummaryCards, { type SummaryCardItem } from "@/app/components/list/ListSummaryCards";
+import { SummaryCard } from "@/app/components/ui/SummaryCard";
+import { SummaryCardGrid } from "@/app/components/ui/SummaryCardGrid";
 
 interface Props {
   meta: PemasukanMeta;
 }
 
 export default function PemasukanSummaryCards({ meta }: Props) {
-  const cards: SummaryCardItem[] = [
-    {
-      title: "Total Ditagihkan",
-      amount: meta.totalInvoiced,
-      sub: `${meta.total} transaksi terdaftar`,
-      border: "border-line bg-surface",
-      textCls: "text-fg",
-    },
-    {
-      title: "Total Diterima",
-      amount: meta.totalDiterima,
-      sub: "Dana masuk terverifikasi",
-      border: "border-ok/45 bg-ok/[0.06]",
-      textCls: "text-ok",
-    },
-    {
-      title: "Total Sisa",
-      amount: meta.totalSisa,
-      sub: meta.totalSisa > 0 ? "Belum tertagih / terbayar" : "Semua lunas",
-      border: "border-bad/45 bg-bad/[0.06]",
-      textCls: meta.totalSisa > 0 ? "text-bad" : "text-muted",
-    },
-  ];
-
-  return <ListSummaryCards cards={cards} ariaLabel="Ringkasan Pemasukan" gridCols="sm:grid-cols-3" />;
+  return (
+    <SummaryCardGrid
+      accessibleLabel="Ringkasan Pemasukan"
+      columns={3}
+      className="gap-2.5 sm:gap-3"
+    >
+      <SummaryCard
+        title="Total Ditagihkan"
+        formattedValue={formatRupiah(meta.totalInvoiced)}
+        description={`${meta.total} transaksi terdaftar`}
+        tone="neutral"
+        className="p-3! sm:py-3! sm:px-4! [&_h3]:text-xs [&_p.text-2xl]:text-lg [&_p.text-2xl]:mt-1 [&_p.text-xs]:mt-1"
+      />
+      <SummaryCard
+        title="Total Diterima"
+        formattedValue={formatRupiah(meta.totalDiterima)}
+        description="Dana masuk terverifikasi"
+        tone="positive"
+        className="p-3! sm:py-3! sm:px-4! [&_h3]:text-xs [&_p.text-2xl]:text-lg [&_p.text-2xl]:mt-1 [&_p.text-xs]:mt-1"
+      />
+      <SummaryCard
+        title="Total Sisa"
+        formattedValue={formatRupiah(meta.totalSisa)}
+        description={meta.totalSisa > 0 ? "Belum tertagih / terbayar" : "Semua lunas"}
+        tone={meta.totalSisa > 0 ? "danger" : "neutral"}
+        className="p-3! sm:py-3! sm:px-4! [&_h3]:text-xs [&_p.text-2xl]:text-lg [&_p.text-2xl]:mt-1 [&_p.text-xs]:mt-1"
+      />
+    </SummaryCardGrid>
+  );
 }

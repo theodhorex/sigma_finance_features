@@ -2,11 +2,17 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { MONTH_NAMES } from "@/lib/format";
 import { getPindahAkunList } from "@/lib/api";
+import { Card } from "@/app/components/ui/Card";
+import { Pagination } from "@/app/components/ui/Pagination";
+import { ExportButton } from "@/app/components/ui/ExportButton";
 import ListSkeleton from "@/app/components/list/ListSkeleton";
-import ListPagination from "@/app/components/list/ListPagination";
-import { getSingleParam } from "@/app/components/list/helpers";
+import ListFilterBar from "@/app/components/list/ListFilterBar";
+import {
+  getSingleParam,
+  buildListQueryString,
+  buildTransactionListUrl,
+} from "@/app/components/list/helpers";
 import PindahAkunSummaryCards from "./PindahAkunSummaryCards";
-import PindahAkunFilters from "./PindahAkunFilters";
 import PindahAkunTable from "./PindahAkunTable";
 
 type SP = Promise<{ [key: string]: string | string[] | undefined }>;
@@ -43,55 +49,93 @@ async function PindahAkunContent({ searchParams }: { searchParams: SP }) {
   const data = await getPindahAkunList(queryParams);
   const monthLabel = `${MONTH_NAMES[month - 1]} ${year}`;
 
+  const exportParams: Record<string, string | number | undefined | null> = {
+    month,
+    year,
+  };
+  if (dariAkun) exportParams.dariAkun = dariAkun;
+  if (keAkun) exportParams.keAkun = keAkun;
+  if (q) exportParams.q = q;
+  const exportHref = `/api/pindah-akun/export?${buildListQueryString(exportParams)}`;
+
   return (
-    <div className="space-y-6">
-      {/* 2 Kartu Ringkasan */}
+    <div className="space-y-4">
+      {/* Bilah kerja: Kepala judul, deskripsi, dan tombol ekspor */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="tabel-pindah-akun-heading" className="card-title">
+            Mutasi Pindah Akun — {monthLabel}
+          </h2>
+          <p className="card-sub">
+            Daftar transfer internal dan pergeseran dana antar rekening kas / bank
+          </p>
+        </div>
+        <ExportButton
+          downloadUrl={exportHref}
+          accessibleLabel="Unduh data mutasi pindah akun ke CSV"
+          buttonLabel="Ekspor CSV"
+        />
+      </div>
+
+      {/* Ringkasan Angka Padat Satu Baris */}
       <PindahAkunSummaryCards meta={data.meta} monthLabel={monthLabel} />
 
-      {/* Filter Bar, Search, & Export */}
-      <PindahAkunFilters
+      {/* Filter Bar & Search Bersama */}
+      <ListFilterBar
+        basePath="/pindah-akun"
+        ariaLabel="Filter Pindah Akun"
         month={month}
         year={year}
-        q={q}
-        dariAkun={dariAkun}
-        keAkun={keAkun}
-        options={data.options}
+        filters={[
+          {
+            key: "dariAkun",
+            label: "Filter Akun Asal",
+            value: dariAkun,
+            options: data.options.dariAkun,
+            placeholder: "Semua Akun Asal",
+            activeClass: "border-warn text-warn font-semibold",
+            minWidth: "min-w-[160px]",
+          },
+          {
+            key: "keAkun",
+            label: "Filter Akun Tujuan",
+            value: keAkun,
+            options: data.options.keAkun,
+            placeholder: "Semua Akun Tujuan",
+            activeClass: "border-info text-info font-semibold",
+            minWidth: "min-w-[160px]",
+          },
+        ]}
+        search={{
+          id: "search-pindah-akun",
+          label: "Cari transaksi pindah akun",
+          placeholder: "Cari akun atau catatan...",
+          value: q,
+          suggestUrl: "/api/pindah-akun",
+          listboxId: "pindah-akun-suggest-list",
+        }}
         totalFound={data.meta.total}
+        itemLabel="transaksi"
       />
 
-      {/* Tabel & Paginasi */}
-      <section aria-labelledby="tabel-pindah-akun-heading" className="card overflow-hidden">
-        <div className="card-head">
-          <div>
-            <h2 id="tabel-pindah-akun-heading" className="card-title">
-              Mutasi Pindah Akun — {monthLabel}
-            </h2>
-            <p className="card-sub">
-              Daftar transfer internal dan pergeseran dana antar rekening kas / bank
-            </p>
-          </div>
-        </div>
-
+      {/* Tabel & Paginasi Bersama */}
+      <Card className="overflow-hidden">
         <PindahAkunTable rows={data.rows} monthLabel={monthLabel} />
 
-        <ListPagination
-          page={data.meta.page}
+        <Pagination
+          currentPage={data.meta.page}
           totalPages={data.meta.totalPages}
-          total={data.meta.total}
-          basePath="/pindah-akun"
-          params={{
-            month,
-            year,
-            page,
-            limit,
-            q: q || undefined,
-            dariAkun: dariAkun || undefined,
-            keAkun: keAkun || undefined,
-          }}
+          totalItems={data.meta.total}
           itemLabel="transaksi"
-          ariaLabel="Paginasi tabel pindah akun"
+          accessibleLabel="Paginasi tabel pindah akun"
+          createPageUrl={(targetPage) =>
+            buildTransactionListUrl("/pindah-akun", {
+              ...queryParams,
+              page: targetPage,
+            })
+          }
         />
-      </section>
+      </Card>
     </div>
   );
 }

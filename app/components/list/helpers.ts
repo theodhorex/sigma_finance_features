@@ -18,6 +18,14 @@ export function buildListQueryString(
   return sp.toString();
 }
 
+export function buildTransactionListUrl(
+  basePath: string,
+  params: Record<string, string | number | undefined | null>
+): string {
+  const qs = buildListQueryString(params);
+  return qs ? `${basePath}?${qs}` : basePath;
+}
+
 export function calculatePaginationWindow(
   page: number,
   totalPages: number,

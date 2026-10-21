@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { MONTH_NAMES } from "@/lib/format";
 import { getPengeluaranList } from "@/lib/api";
+import { Card } from "@/app/components/ui/Card";
+import { Pagination } from "@/app/components/ui/Pagination";
 import ListSkeleton from "@/app/components/list/ListSkeleton";
-import ListPagination from "@/app/components/list/ListPagination";
-import { getSingleParam } from "@/app/components/list/helpers";
+import ListFilterBar from "@/app/components/list/ListFilterBar";
+import { getSingleParam, buildTransactionListUrl } from "@/app/components/list/helpers";
 import PengeluaranSummaryCards from "./PengeluaranSummaryCards";
-import PengeluaranFilters from "./PengeluaranFilters";
 import PengeluaranTable from "./PengeluaranTable";
 
 type SP = Promise<{ [key: string]: string | string[] | undefined }>;
@@ -46,56 +47,87 @@ async function PengeluaranContent({ searchParams }: { searchParams: SP }) {
   const monthLabel = `${MONTH_NAMES[month - 1]} ${year}`;
 
   return (
-    <div className="space-y-6">
-      {/* 2 Kartu Ringkasan */}
+    <div className="space-y-4">
+      {/* Bilah kerja: Kepala judul & deskripsi */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="tabel-pengeluaran-heading" className="card-title">
+            Transaksi Pengeluaran — {monthLabel}
+          </h2>
+          <p className="card-sub">
+            Rincian seluruh transaksi pengeluaran dan beban operasional
+          </p>
+        </div>
+      </div>
+
+      {/* Ringkasan Angka Padat Satu Baris */}
       <PengeluaranSummaryCards meta={data.meta} />
 
-      {/* Filter Bar & Search */}
-      <PengeluaranFilters
+      {/* Filter Bar & Search Bersama */}
+      <ListFilterBar
+        basePath="/pengeluaran"
+        ariaLabel="Filter Pengeluaran"
         month={month}
         year={year}
-        q={q}
-        kategori={kategori}
-        sumberAkun={sumberAkun}
-        mataUang={mataUang}
-        options={data.options}
+        filters={[
+          {
+            key: "kategori",
+            label: "Filter Kategori",
+            value: kategori,
+            options: data.options.kategori,
+            placeholder: "Semua Kategori",
+            activeClass: "border-bad text-bad font-semibold",
+            minWidth: "min-w-[160px]",
+          },
+          {
+            key: "sumberAkun",
+            label: "Filter Sumber Akun",
+            value: sumberAkun,
+            options: data.options.sumberAkun,
+            placeholder: "Semua Sumber Akun",
+            activeClass: "border-warn text-warn font-semibold",
+            minWidth: "min-w-[150px]",
+          },
+          {
+            key: "mataUang",
+            label: "Filter Mata Uang",
+            value: mataUang,
+            options: data.options.mataUang,
+            placeholder: "Semua Mata Uang",
+            activeClass: "border-info text-info font-semibold",
+            minWidth: "min-w-[130px]",
+          },
+        ]}
+        search={{
+          id: "search-pengeluaran",
+          label: "Cari transaksi pengeluaran",
+          placeholder: "Cari nama pengeluaran...",
+          value: q,
+          suggestUrl: "/api/pengeluaran",
+          listboxId: "pengeluaran-suggest-list",
+        }}
         totalFound={data.meta.total}
+        itemLabel="transaksi"
       />
 
-      {/* Tabel & Paginasi */}
-      <section aria-labelledby="tabel-pengeluaran-heading" className="card overflow-hidden">
-        <div className="card-head">
-          <div>
-            <h2 id="tabel-pengeluaran-heading" className="card-title">
-              Transaksi Pengeluaran — {monthLabel}
-            </h2>
-            <p className="card-sub">
-              Rincian seluruh transaksi pengeluaran dan beban operasional
-            </p>
-          </div>
-        </div>
-
+      {/* Tabel & Paginasi Bersama */}
+      <Card className="overflow-hidden">
         <PengeluaranTable rows={data.rows} monthLabel={monthLabel} />
 
-        <ListPagination
-          page={data.meta.page}
+        <Pagination
+          currentPage={data.meta.page}
           totalPages={data.meta.totalPages}
-          total={data.meta.total}
-          basePath="/pengeluaran"
-          params={{
-            month,
-            year,
-            page,
-            limit,
-            q: q || undefined,
-            kategori: kategori || undefined,
-            sumberAkun: sumberAkun || undefined,
-            mataUang: mataUang || undefined,
-          }}
+          totalItems={data.meta.total}
           itemLabel="transaksi"
-          ariaLabel="Paginasi tabel pengeluaran"
+          accessibleLabel="Paginasi tabel pengeluaran"
+          createPageUrl={(targetPage) =>
+            buildTransactionListUrl("/pengeluaran", {
+              ...queryParams,
+              page: targetPage,
+            })
+          }
         />
-      </section>
+      </Card>
     </div>
   );
 }
