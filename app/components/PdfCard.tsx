@@ -1,23 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { MONTH_NAMES } from "@/lib/format";
 import { Download } from "./icons";
-import { buildLaporanHtml, formatGeneratedDate } from "./pdf/buildLaporanHtml";
+import { buildLaporanHtml } from "./pdf/buildLaporanHtml";
 import { fetchLaporanPdf } from "./pdf/fetchLaporanPdf";
 
-const field = "field mt-1.5";
+export interface PdfButtonProps {
+  month: number;
+  year: number;
+  className?: string;
+}
 
-export default function PdfCard({ month, year }: { month: number; year: number }) {
-  const [selectedMonth, setSelectedMonth] = useState(month);
-  const [selectedYear, setSelectedYear] = useState(year);
+export function PdfButton({
+  month,
+  year,
+  className = "btn btn-ghost",
+}: PdfButtonProps) {
   const [loading, setLoading] = useState(false);
-  const [lastGeneratedAt, setLastGeneratedAt] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const years = Array.from({ length: 5 }, (_, i) => year - 3 + i);
-
-  const handleGenerate = async (e: React.FormEvent) => {
+  const handleGenerate = async (e: React.MouseEvent) => {
     e.preventDefault();
     setErrorMessage(null);
 
@@ -44,14 +46,12 @@ export default function PdfCard({ month, year }: { month: number; year: number }
 
     setLoading(true);
     try {
-      const data = await fetchLaporanPdf(selectedMonth, selectedYear);
+      const data = await fetchLaporanPdf(month, year);
       const html = buildLaporanHtml(data);
 
       win.document.open();
       win.document.write(html);
       win.document.close();
-
-      setLastGeneratedAt(data.generatedAt || new Date().toISOString());
     } catch (err) {
       win.close();
       setErrorMessage(
@@ -65,88 +65,57 @@ export default function PdfCard({ month, year }: { month: number; year: number }
   };
 
   return (
-    <section aria-labelledby="pdf" className="card">
-      <div className="card-head">
-        <div>
-          <h2 id="pdf" className="card-title">Generate Laporan PDF</h2>
-          <p className="card-sub">Ekspor laporan Neraca + Laba Rugi siap cetak dalam format PDF</p>
-          {lastGeneratedAt && (
-            <p className="mt-1.5 text-xs text-muted">
-              Terakhir digenerate:{" "}
-              <span className="font-medium text-fg">{formatGeneratedDate(lastGeneratedAt)}</span>
-            </p>
-          )}
-        </div>
-      </div>
+    <div className="relative inline-flex items-center">
+      <button
+        type="button"
+        title="Dokumen PDF: Portable Document Format"
+        onClick={handleGenerate}
+        disabled={loading}
+        className={className}
+      >
+        {loading ? (
+          <>
+            <svg
+              className="size-4 animate-spin shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              aria-hidden="true"
+            >
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+            </svg>
+            <span>Memproses...</span>
+          </>
+        ) : (
+          <>
+            <Download className="size-4 shrink-0" />
+            <span>Buat PDF</span>
+          </>
+        )}
+      </button>
 
       {errorMessage && (
         <div
           role="alert"
-          className="mx-5 mb-2 rounded-lg border border-bad/30 bg-bad/10 px-3.5 py-2 text-xs text-bad"
+          className="absolute top-full right-0 z-20 mt-1.5 w-72 rounded-[var(--radius-ctl)] border border-bad/30 bg-surface p-2.5 text-xs text-bad shadow-lg"
         >
-          {errorMessage}
+          <div className="flex items-start justify-between gap-2">
+            <span>{errorMessage}</span>
+            <button
+              type="button"
+              onClick={() => setErrorMessage(null)}
+              className="font-bold text-muted hover:text-fg"
+              aria-label="Tutup pesan kesalahan"
+            >
+              ✕
+            </button>
+          </div>
         </div>
       )}
-
-      <form onSubmit={handleGenerate} className="card-body flex flex-wrap items-end gap-4">
-        <label className="min-w-36 flex-1 text-sm font-medium">
-          Bulan
-          <select
-            name="month"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(Number(e.target.value))}
-            className={field}
-          >
-            {MONTH_NAMES.map((m, i) => (
-              <option key={m} value={i + 1}>
-                {m}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="min-w-28 flex-1 text-sm font-medium">
-          Tahun
-          <select
-            name="year"
-            value={selectedYear}
-            onChange={(e) => setSelectedYear(Number(e.target.value))}
-            className={field}
-          >
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="submit"
-          disabled={loading}
-          className="btn btn-primary max-sm:w-full"
-        >
-          {loading ? (
-            <>
-              <svg
-                className="size-4 animate-spin shrink-0"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                aria-hidden="true"
-              >
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-              </svg>
-              <span>Memproses...</span>
-            </>
-          ) : (
-            <>
-              <Download className="size-4 shrink-0" />
-              <span>Generate PDF</span>
-            </>
-          )}
-        </button>
-      </form>
-    </section>
+    </div>
   );
 }
+
+export default PdfButton;

@@ -19,3 +19,18 @@ export function balanceStatus(totalAssets: number, totalLiabilities: number, tot
   const difference = Math.abs(totalAssets - (totalLiabilities + totalEquity));
   return { balanced: difference <= 1, difference };
 }
+
+/** Pemetaan tampilan label status upload berkas. */
+export function formatUploadStatus(status: string): string {
+  switch (status) {
+    case "PROCESSED":
+      return "Selesai diproses";
+    case "FAILED":
+      return "Gagal";
+    case "PENDING":
+      return "Menunggu";
+    default:
+      return status;
+  }
+}
+

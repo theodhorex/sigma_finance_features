@@ -7,7 +7,6 @@ import TopExpenseCategories from "./components/TopExpenseCategories";
 import RecentUploads from "./components/RecentUploads";
 import ReportPanel from "./components/ReportPanel";
 import ChartCard from "./components/ChartCard";
-import PdfCard from "./components/PdfCard";
 import PeriodPicker from "./components/PeriodPicker";
 import { buildPeriodHref, normalizeMonth, normalizeYear } from "./components/periodHelpers";
 
@@ -61,13 +60,12 @@ async function DashboardContent({ searchParams }: { searchParams: SP }) {
         entity={entity}
       />
       <SummaryCards data={data} />
-      <div className="grid grid-cols-1 items-start gap-6 min-[1700px]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <ChartCard key={`chart-${month}-${year}`} initial={chart} month={month} year={year} entity={entity} />
         <TopExpenseCategories items={data.topExpenseCategories} />
-        <RecentUploads items={data.recentUploads} />
       </div>
+      <RecentUploads items={data.recentUploads} />
       <ReportPanel data={data} entity={entity} tabHref={tabHref} />
-      <ChartCard key={`chart-${month}-${year}`} initial={chart} month={month} year={year} entity={entity} />
-      <PdfCard key={`pdf-${month}-${year}`} month={month} year={year} />
     </div>
   );
 }

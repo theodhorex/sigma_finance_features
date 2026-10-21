@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { MONTH_NAMES } from "@/lib/format";
 import type { Entity } from "@/lib/types/dashboard";
 import { buildPeriodHref } from "./periodHelpers";
+import { MonthYearPicker } from "./ui/MonthYearPicker";
 
 interface PeriodPickerProps {
   month: number;
@@ -13,8 +14,6 @@ interface PeriodPickerProps {
   currentYear: number;
   entity: Entity;
 }
-
-const field = "field w-auto min-w-28";
 
 export default function PeriodPicker({
   month,
@@ -48,9 +47,9 @@ export default function PeriodPicker({
     <section
       aria-label="Pemilih periode dashboard"
       aria-busy={isPending}
-      className="card flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+      className="card flex flex-wrap items-center justify-between gap-3 px-5 py-2.5"
     >
-      <div className="min-w-0">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <p className="text-sm font-semibold text-fg">
           Periode Dashboard:{" "}
           <span className="text-info">
@@ -62,48 +61,23 @@ export default function PeriodPicker({
         </p>
       </div>
 
-      <div className="flex max-w-full flex-wrap items-center gap-2 sm:gap-3">
-        <div className="flex items-center gap-2">
-          <label htmlFor="dashboard-month" className="text-xs font-medium text-muted">
-            Bulan
-          </label>
-          <select
-            id="dashboard-month"
-            className={field}
-            value={month}
-            onChange={(e) => handleChange(Number(e.target.value), year)}
-          >
-            {MONTH_NAMES.map((name, idx) => (
-              <option key={name} value={idx + 1}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <label htmlFor="dashboard-year" className="text-xs font-medium text-muted">
-            Tahun
-          </label>
-          <select
-            id="dashboard-year"
-            className="field w-auto min-w-24"
-            value={year}
-            onChange={(e) => handleChange(month, Number(e.target.value))}
-          >
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </div>
-
+      <div className="flex items-center gap-2">
+        <MonthYearPicker
+          selectedMonth={month}
+          selectedYear={year}
+          monthOptions={MONTH_NAMES}
+          yearRange={years}
+          onPeriodChange={handleChange}
+          monthAccessibleLabel="Bulan"
+          yearAccessibleLabel="Tahun"
+          monthId="dashboard-month"
+          yearId="dashboard-year"
+        />
         <button
           type="button"
           aria-pressed={isCurrentPeriod}
           onClick={() => handleChange(currentMonth, currentYear)}
-          className="btn btn-ghost"
+          className="btn btn-ghost text-xs"
         >
           Bulan ini
         </button>
