@@ -3,6 +3,7 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { createPrismaClient } from "../lib/server/client";
+import { deterministicId } from "../lib/server/ids";
 
 type Seed = { nama: string; kategoriNeraca: "ASET" | "LIABILITAS" | "EKUITAS"; saldoNormal: "DEBIT" | "KREDIT"; urutan: number; isSistem: boolean };
 
@@ -23,6 +24,136 @@ export const KATEGORI_SEED: Seed[] = [
   { nama: "Hutang Pajak", kategoriNeraca: "LIABILITAS", saldoNormal: "KREDIT", urutan: 11, isSistem: false },
 ];
 
+export interface RuleBawaanSeed {
+  keyword: string;
+  type: "PEMASUKAN" | "PENGELUARAN";
+  akunUtama: string;
+  logikaPerhitungan: "MENAMBAH_KATEGORI_LAIN";
+  akunTerdampak: string;
+  targetValue: string;
+  priority: number;
+}
+
+export const ATURAN_BAWAAN_SEED: RuleBawaanSeed[] = [
+  // PEMASUKAN
+  {
+    keyword: "Pinjaman Bank",
+    type: "PEMASUKAN",
+    akunUtama: "Kas Berjalan",
+    logikaPerhitungan: "MENAMBAH_KATEGORI_LAIN",
+    akunTerdampak: "Hutang Bank",
+    targetValue: "Pinjaman Bank",
+    priority: 100,
+  },
+  {
+    keyword: "Pinjaman Modal Kerja",
+    type: "PEMASUKAN",
+    akunUtama: "Kas Berjalan",
+    logikaPerhitungan: "MENAMBAH_KATEGORI_LAIN",
+    akunTerdampak: "Hutang Bank",
+    targetValue: "Pinjaman Bank",
+    priority: 100,
+  },
+  // PENGELUARAN
+  {
+    keyword: "Pembelian Aset",
+    type: "PENGELUARAN",
+    akunUtama: "Kas Berjalan",
+    logikaPerhitungan: "MENAMBAH_KATEGORI_LAIN",
+    akunTerdampak: "Aset Tetap",
+    targetValue: "Pembelian Aset",
+    priority: 100,
+  },
+  {
+    keyword: "Beli Aset",
+    type: "PENGELUARAN",
+    akunUtama: "Kas Berjalan",
+    logikaPerhitungan: "MENAMBAH_KATEGORI_LAIN",
+    akunTerdampak: "Aset Tetap",
+    targetValue: "Pembelian Aset",
+    priority: 100,
+  },
+  {
+    keyword: "Pembelian Alat",
+    type: "PENGELUARAN",
+    akunUtama: "Kas Berjalan",
+    logikaPerhitungan: "MENAMBAH_KATEGORI_LAIN",
+    akunTerdampak: "Aset Tetap",
+    targetValue: "Pembelian Aset",
+    priority: 100,
+  },
+];
+
+export interface RuleSeedDbClient {
+  categorizationRule: {
+    findFirst(args: {
+      where: { keyword: string; type: "PEMASUKAN" | "PENGELUARAN" };
+      select?: { id: true };
+    }): Promise<{ id: string } | null>;
+    create(args: {
+      data: {
+        id: string;
+        keyword: string;
+        type: "PEMASUKAN" | "PENGELUARAN";
+        targetValue: string;
+        kategoriTujuanId: string;
+        logikaPerhitungan: "MENAMBAH_KATEGORI_LAIN";
+        kategoriTujuanTerdampakId: string;
+        priority: number;
+        isActive: boolean;
+      };
+    }): Promise<unknown>;
+  };
+  kategoriTujuan: {
+    findUnique(args: {
+      where: { nama: string };
+      select?: { id: true };
+    }): Promise<{ id: string } | null>;
+  };
+}
+
+export async function seedRulesBawaan(db: RuleSeedDbClient): Promise<{ dibuat: number; dilewati: number }> {
+  let dibuat = 0;
+  let dilewati = 0;
+
+  for (const r of ATURAN_BAWAAN_SEED) {
+    const ada = await db.categorizationRule.findFirst({
+      where: { keyword: r.keyword, type: r.type },
+      select: { id: true },
+    });
+
+    if (ada) {
+      dilewati++;
+      continue;
+    }
+
+    const [katUtama, katTerdampak] = await Promise.all([
+      db.kategoriTujuan.findUnique({ where: { nama: r.akunUtama }, select: { id: true } }),
+      db.kategoriTujuan.findUnique({ where: { nama: r.akunTerdampak }, select: { id: true } }),
+    ]);
+
+    if (!katUtama) throw new Error(`Kategori tujuan "${r.akunUtama}" belum tersedia.`);
+    if (!katTerdampak) throw new Error(`Kategori terdampak "${r.akunTerdampak}" belum tersedia.`);
+
+    await db.categorizationRule.create({
+      data: {
+        id: deterministicId("rule", `${r.type}:${r.keyword}`),
+        keyword: r.keyword,
+        type: r.type,
+        targetValue: r.targetValue,
+        kategoriTujuanId: katUtama.id,
+        logikaPerhitungan: r.logikaPerhitungan,
+        kategoriTujuanTerdampakId: katTerdampak.id,
+        priority: r.priority,
+        isActive: true,
+      },
+    });
+    dibuat++;
+  }
+
+  return { dibuat, dilewati };
+}
+
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL belum diset.");
@@ -41,6 +172,9 @@ async function main() {
       else dibuat++;
     }
     console.log(`Seed KategoriTujuan selesai: ${dibuat} dibuat, ${diperbarui} sudah ada (diselaraskan). Total ${KATEGORI_SEED.length}.`);
+
+    const hasilRules = await seedRulesBawaan(db);
+    console.log(`Seed Aturan Bawaan selesai: ${hasilRules.dibuat} dibuat, ${hasilRules.dilewati} sudah ada (dibiarkan). Total ${ATURAN_BAWAAN_SEED.length}.`);
   } finally {
     await db.$disconnect();
   }
