@@ -1,0 +1,8 @@
+﻿Tanggal,Nama,No Referensi,Kategori,Sumber Akun,Mata Uang,Project,Nominal,Catatan
+01/10/2026,Baris valid sebagai kontrol,DUM-ERR-001,Bahan & Material Produksi,BNI,IDR,,250000,
+31/02/2026,Tanggal tidak ada (31 Februari),DUM-ERR-002,Bahan & Material Produksi,BNI,IDR,,100000,
+05/10/2026,,DUM-ERR-003,Bahan & Material Produksi,BNI,IDR,,100000,Nama kosong
+06/10/2026,Nominal nol,DUM-ERR-004,Bahan & Material Produksi,BNI,IDR,,0,
+07/10/2026,Nominal bukan angka,DUM-ERR-005,Bahan & Material Produksi,BNI,IDR,,seratus ribu,
+08/10/2026,Mata uang salah,DUM-ERR-006,Bahan & Material Produksi,BNI,RUPIAH,,100000,
+Total,,,,,,,8600000,

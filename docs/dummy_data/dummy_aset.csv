@@ -1,0 +1,7 @@
+﻿Nama Aset,Kode,No Seri,Spesifikasi,Lokasi,Supplier,Harga Beli,Keterangan,Tahun Pembelian,Umur Ekonomis (Tahun),Nilai Residu,Image URL
+Laptop Lenovo ThinkPad T14,AST-DUM-001,SN-TP14-0001,"Ryzen 7, RAM 16GB, SSD 512GB",Kantor,Lenovo Official Store,15500000,Dipakai tim engineering,10/10/2026,4,1500000,
+3D Printer Bambu Lab A1,AST-DUM-002,SN-BL-A1-0007,Build volume 256x256x256 mm,Workshop,Bambu Lab Indonesia,9800000,Produksi casing robot,12/10/2026,5,1000000,
+Osiloskop Rigol DS1054Z,AST-DUM-003,SN-RG-1054-0012,4 channel 50MHz,Lab Riset,Tokopedia Rigol Store,6200000,Alat uji PCB,14/10/2026,8,500000,
+Meja kerja anti-statis x 3,AST-DUM-004,,"180x80 cm, ESD mat",Workshop,CV Furnitur Teknik,4500000,,15/10/2026,8,0,
+Solder Station Hakko FX-888D,AST-DUM-005,SN-HK-888-0044,70W digital,Workshop,Hakko Authorized,1850000,,16/10/2026,5,150000,
+Proyektor Epson EB-X500,AST-DUM-006,,3600 lumen XGA,Ruang Meeting,Epson Store,5400000,Data belum lengkap: tanpa umur ekonomis (uji status Belum Lengkap),18/10/2026,,,

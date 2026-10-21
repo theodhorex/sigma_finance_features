@@ -1,0 +1,6 @@
+﻿Tanggal,Nama,Kategori,Pihak Pemberi,No Referensi,Jatuh Tempo,Nominal,Terbayar,Bunga Persen,Mata Uang,Status,Catatan
+01/10/2026,Hutang Pembelian Komponen STM32,Hutang Usaha,PT Sentra Komponen Elektronika,DUM-LIA-001,30/11/2026,14000000,0,,IDR,BELUM_LUNAS,Faktur INV-2026-901
+05/10/2026,Pengadaan PCB 4-Layer batch Oktober,Hutang Usaha,JLCPCB,DUM-LIA-002,15/12/2026,9500000,4000000,,IDR,SEBAGIAN,DP 4jt sudah ditransfer
+08/10/2026,Tagihan listrik dan internet workshop Oktober,Hutang Operasional,PLN & Indihome Bisnis,DUM-LIA-003,20/10/2026,2450000,2450000,,IDR,LUNAS,Sudah dibayar
+10/10/2026,Pinjaman modal kerja Bank Mandiri,Hutang Bank,Bank Mandiri,DUM-LIA-004,10/10/2027,50000000,0,9.5,IDR,BELUM_LUNAS,"Tenor 12 bulan, bunga 9,5% per tahun"
+15/10/2026,PPN masa September,Hutang Pajak,Kantor Pajak Pratama,DUM-LIA-005,31/10/2026,3100000,0,,IDR,BELUM_LUNAS,

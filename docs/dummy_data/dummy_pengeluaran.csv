@@ -1,0 +1,11 @@
+﻿Tanggal,Nama,No Referensi,Kategori,Sumber Akun,Mata Uang,Project,Nominal,Catatan
+01/10/2026,Arduino Nano Every x 10 pcs,DUM-PNG-001,Bahan & Material Produksi,Shopee Pay (087763484384),IDR,,1850000,Stok produksi kit
+02/10/2026,Filamen PLA+ 1kg x 6 roll,DUM-PNG-002,Bahan & Material Produksi,BNI,IDR,,1440000,
+03/10/2026,Gaji teknisi produksi Oktober,DUM-PNG-003,Gaji & Honor,BNI,IDR,,6500000,
+05/10/2026,Iklan Shopee Ads Ichibot Robotics,DUM-PNG-004,Biaya Pemasaran Robotics,Mandiri,IDR,,1200000,Ads minggu pertama
+07/10/2026,Bensin kurir antar paket,DUM-PNG-005,Biaya Pengiriman Robotics,Brangkas Cash IKN,IDR,,150000,
+09/10/2026,Grab ke lokasi instalasi PT Nusantara Logistik,DUM-PNG-006,Biaya Perjalanan Project,Brangkas Cash IKN,IDR,Robot Sortir NL,185000,
+11/10/2026,Hotel 2 malam survei lokasi,DUM-PNG-007,Biaya Perjalanan Project,BNI,IDR,Robot Sortir NL,1300000,
+13/10/2026,Beli ATK dan kertas label,DUM-PNG-008,Bahan Habis Pakai Store,Laci Toko ICHIBOT Store,IDR,,235000,Tidak ada keyword rule: uji tanpa kategori otomatis
+15/10/2026,Servo MG996R x 20 pcs,DUM-PNG-009,Part Ichibot Store (Persediaan Barang Dagang),Shopee Pay (087763484384),IDR,,1700000,
+17/10/2026,Langganan software desain (USD),DUM-PNG-010,Biaya Operasional Robotics,Paypal,USD,,35,Dibayar via Paypal
