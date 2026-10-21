@@ -4,6 +4,7 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { createPrismaClient } from "../lib/server/client";
 import { deterministicId } from "../lib/server/ids";
+import rulesLamaJson from "./data/rules-lama.json";
 
 type Seed = { nama: string; kategoriNeraca: "ASET" | "LIABILITAS" | "EKUITAS"; saldoNormal: "DEBIT" | "KREDIT"; urutan: number; isSistem: boolean };
 
@@ -84,6 +85,20 @@ export const ATURAN_BAWAAN_SEED: RuleBawaanSeed[] = [
   },
 ];
 
+export interface RuleLamaSeed {
+  keyword: string;
+  type: "PEMASUKAN" | "PENGELUARAN";
+  targetValue: string;
+  kategoriTujuan: string;
+  kategoriTujuanTerdampak: string | null;
+  logikaPerhitungan: "TIDAK_BERPENGARUH";
+  priority: number;
+  isActive: boolean;
+}
+
+/** 43 aturan kategorisasi dari proyek lama (hanya mengisi kategori; prioritas 4-9, di bawah aturan bawaan baru). */
+export const ATURAN_LAMA_SEED = rulesLamaJson as RuleLamaSeed[];
+
 export interface RuleSeedDbClient {
   categorizationRule: {
     findFirst(args: {
@@ -97,8 +112,8 @@ export interface RuleSeedDbClient {
         type: "PEMASUKAN" | "PENGELUARAN";
         targetValue: string;
         kategoriTujuanId: string;
-        logikaPerhitungan: "MENAMBAH_KATEGORI_LAIN";
-        kategoriTujuanTerdampakId: string;
+        logikaPerhitungan: "MENAMBAH_KATEGORI_LAIN" | "TIDAK_BERPENGARUH";
+        kategoriTujuanTerdampakId: string | null;
         priority: number;
         isActive: boolean;
       };
@@ -154,6 +169,55 @@ export async function seedRulesBawaan(db: RuleSeedDbClient): Promise<{ dibuat: n
   return { dibuat, dilewati };
 }
 
+/**
+ * Seed aturan lama. Idempoten berkunci (keyword + type); aturan yang sudah ada tidak ditimpa.
+ * Aturan yang akun tujuannya belum ada dilewati (dicatat di `tanpaAkun`), tidak menggagalkan seed.
+ */
+export async function seedRulesLama(
+  db: RuleSeedDbClient,
+): Promise<{ dibuat: number; dilewati: number; tanpaAkun: string[] }> {
+  let dibuat = 0;
+  let dilewati = 0;
+  const tanpaAkun: string[] = [];
+
+  for (const r of ATURAN_LAMA_SEED) {
+    const ada = await db.categorizationRule.findFirst({
+      where: { keyword: r.keyword, type: r.type },
+      select: { id: true },
+    });
+    if (ada) {
+      dilewati++;
+      continue;
+    }
+
+    const kat = await db.kategoriTujuan.findUnique({ where: { nama: r.kategoriTujuan }, select: { id: true } });
+    const terdampak = r.kategoriTujuanTerdampak
+      ? await db.kategoriTujuan.findUnique({ where: { nama: r.kategoriTujuanTerdampak }, select: { id: true } })
+      : null;
+    if (!kat || (r.kategoriTujuanTerdampak && !terdampak)) {
+      tanpaAkun.push(`${r.type}:${r.keyword}`);
+      continue;
+    }
+
+    await db.categorizationRule.create({
+      data: {
+        id: deterministicId("rule", `${r.type}:${r.keyword}`),
+        keyword: r.keyword,
+        type: r.type,
+        targetValue: r.targetValue,
+        kategoriTujuanId: kat.id,
+        logikaPerhitungan: r.logikaPerhitungan,
+        kategoriTujuanTerdampakId: terdampak?.id ?? null,
+        priority: r.priority,
+        isActive: r.isActive,
+      },
+    });
+    dibuat++;
+  }
+
+  return { dibuat, dilewati, tanpaAkun };
+}
+
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL belum diset.");
@@ -175,12 +239,21 @@ async function main() {
 
     const hasilRules = await seedRulesBawaan(db);
     console.log(`Seed Aturan Bawaan selesai: ${hasilRules.dibuat} dibuat, ${hasilRules.dilewati} sudah ada (dibiarkan). Total ${ATURAN_BAWAAN_SEED.length}.`);
+
+    const hasilLama = await seedRulesLama(db);
+    console.log(`Seed Aturan Lama selesai: ${hasilLama.dibuat} dibuat, ${hasilLama.dilewati} sudah ada (dibiarkan). Total ${ATURAN_LAMA_SEED.length}.`);
+    if (hasilLama.tanpaAkun.length > 0) {
+      console.warn(`Dilewati karena akun tujuan belum ada (${hasilLama.tanpaAkun.length}): ${hasilLama.tanpaAkun.join(", ")}`);
+    }
   } finally {
     await db.$disconnect();
   }
 }
 
-main().catch((e) => {
-  console.error(e instanceof Error ? e.message : e);
-  process.exit(1);
-});
+// Hanya dijalankan lewat `tsx prisma/seed.ts`; saat diimpor (mis. oleh tes) tidak menyentuh database.
+if (/seed\.[cm]?[jt]s$/.test(process.argv[1] ?? "")) {
+  main().catch((e) => {
+    console.error(e instanceof Error ? e.message : e);
+    process.exit(1);
+  });
+}

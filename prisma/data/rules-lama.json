@@ -1,0 +1,432 @@
+[
+  {
+    "keyword": "DP",
+    "type": "PEMASUKAN",
+    "targetValue": "[Project] Down Payment Project",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Konsultasi",
+    "type": "PEMASUKAN",
+    "targetValue": "[Project] Konsultasi",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Lazada",
+    "type": "PEMASUKAN",
+    "targetValue": "[Store] Lazada Ichibot Store",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Pelunasan",
+    "type": "PEMASUKAN",
+    "targetValue": "[Project] Pelunasan Project",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Robotics",
+    "type": "PEMASUKAN",
+    "targetValue": "[Robotics] Pendapatan Robotics",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Shopee",
+    "type": "PEMASUKAN",
+    "targetValue": "[Store] Shopee Ichibot Store",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "TikTok",
+    "type": "PEMASUKAN",
+    "targetValue": "[Store] TikTokShop Ichibot Store",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Tokopedia",
+    "type": "PEMASUKAN",
+    "targetValue": "[Store] Tokopedia Ichibot Store",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Jasa",
+    "type": "PEMASUKAN",
+    "targetValue": "[Project] Pendapatan Jasa",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 5,
+    "isActive": true
+  },
+  {
+    "keyword": "Gaji",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Gaji & Upah",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 9,
+    "isActive": true
+  },
+  {
+    "keyword": "Honor",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Gaji & Upah",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 8,
+    "isActive": true
+  },
+  {
+    "keyword": "Meta Ads",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Pemasaran",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 8,
+    "isActive": true
+  },
+  {
+    "keyword": "PLN",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Listrik & Air",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 8,
+    "isActive": true
+  },
+  {
+    "keyword": "Sewa",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Sewa",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 8,
+    "isActive": true
+  },
+  {
+    "keyword": "Upah",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Gaji & Upah",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 8,
+    "isActive": true
+  },
+  {
+    "keyword": "Ads",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Pemasaran",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 7,
+    "isActive": true
+  },
+  {
+    "keyword": "Filamen",
+    "type": "PENGELUARAN",
+    "targetValue": "Bahan & Material Produksi",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 7,
+    "isActive": true
+  },
+  {
+    "keyword": "Iklan",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Pemasaran",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 7,
+    "isActive": true
+  },
+  {
+    "keyword": "Internet",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Internet & Telepon",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 7,
+    "isActive": true
+  },
+  {
+    "keyword": "Konsumsi",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Konsumsi",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 7,
+    "isActive": true
+  },
+  {
+    "keyword": "Listrik",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Listrik & Air",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 7,
+    "isActive": true
+  },
+  {
+    "keyword": "PCB",
+    "type": "PENGELUARAN",
+    "targetValue": "Bahan & Material Produksi",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 7,
+    "isActive": true
+  },
+  {
+    "keyword": "Wifi",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Internet & Telepon",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 7,
+    "isActive": true
+  },
+  {
+    "keyword": "Arduino",
+    "type": "PENGELUARAN",
+    "targetValue": "Bahan & Material Project",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "JNE",
+    "type": "PENGELUARAN",
+    "targetValue": "Biaya Pengiriman",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "JNT",
+    "type": "PENGELUARAN",
+    "targetValue": "Biaya Pengiriman",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Kamera",
+    "type": "PENGELUARAN",
+    "targetValue": "Bahan & Material Project",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Kardus",
+    "type": "PENGELUARAN",
+    "targetValue": "Bahan Habis Pakai Store",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Makan",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Konsumsi",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Ongkir",
+    "type": "PENGELUARAN",
+    "targetValue": "Biaya Pengiriman",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Raspberry",
+    "type": "PENGELUARAN",
+    "targetValue": "Bahan & Material Project",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Sensor",
+    "type": "PENGELUARAN",
+    "targetValue": "Bahan & Material Project",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "SiCepat",
+    "type": "PENGELUARAN",
+    "targetValue": "Biaya Pengiriman",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Snack",
+    "type": "PENGELUARAN",
+    "targetValue": "Beban Konsumsi",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 6,
+    "isActive": true
+  },
+  {
+    "keyword": "Bensin",
+    "type": "PENGELUARAN",
+    "targetValue": "Transport & Akomodasi",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 5,
+    "isActive": true
+  },
+  {
+    "keyword": "Gojek",
+    "type": "PENGELUARAN",
+    "targetValue": "Transport & Akomodasi",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 5,
+    "isActive": true
+  },
+  {
+    "keyword": "Grab",
+    "type": "PENGELUARAN",
+    "targetValue": "Transport & Akomodasi",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 5,
+    "isActive": true
+  },
+  {
+    "keyword": "Komponen",
+    "type": "PENGELUARAN",
+    "targetValue": "Bahan & Material Produksi",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 5,
+    "isActive": true
+  },
+  {
+    "keyword": "Ojek",
+    "type": "PENGELUARAN",
+    "targetValue": "Transport & Akomodasi",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 5,
+    "isActive": true
+  },
+  {
+    "keyword": "Packing",
+    "type": "PENGELUARAN",
+    "targetValue": "Bahan Habis Pakai Store",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 5,
+    "isActive": true
+  },
+  {
+    "keyword": "Pengiriman",
+    "type": "PENGELUARAN",
+    "targetValue": "Biaya Pengiriman",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 5,
+    "isActive": true
+  },
+  {
+    "keyword": "Bandara",
+    "type": "PENGELUARAN",
+    "targetValue": "Transport & Akomodasi",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 4,
+    "isActive": true
+  },
+  {
+    "keyword": "Hotel",
+    "type": "PENGELUARAN",
+    "targetValue": "Transport & Akomodasi",
+    "kategoriTujuan": "Kas Berjalan",
+    "kategoriTujuanTerdampak": null,
+    "logikaPerhitungan": "TIDAK_BERPENGARUH",
+    "priority": 4,
+    "isActive": true
+  }
+]

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ATURAN_BAWAAN_SEED, seedRulesBawaan } from "@/prisma/seed";
+import { ATURAN_BAWAAN_SEED, ATURAN_LAMA_SEED, KATEGORI_SEED, seedRulesBawaan, seedRulesLama } from "@/prisma/seed";
 
 describe("seedRulesBawaan", () => {
   it("memiliki tepat 5 aturan bawaan sesuai spesifikasi task", () => {
@@ -84,5 +84,87 @@ describe("seedRulesBawaan", () => {
     // Aturan yang diubah pengguna tetap terjaga (tidak ditimpa)
     expect(rulesInDb[0].priority).toBe(200);
     expect(rulesInDb[0].targetValue).toBe("Target Diubah User");
+  });
+});
+
+describe("seedRulesLama (43 aturan proyek lama)", () => {
+  interface Tersimpan {
+    id: string;
+    keyword: string;
+    type: string;
+    priority: number;
+    targetValue: string;
+    kategoriTujuanTerdampakId: string | null;
+    logikaPerhitungan: string;
+  }
+
+  function buatDb(akunAda: (nama: string) => boolean = () => true) {
+    const rules: Tersimpan[] = [];
+    const db = {
+      categorizationRule: {
+        findFirst: vi.fn(async ({ where }: { where: { keyword: string; type: string } }) =>
+          rules.find((r) => r.keyword === where.keyword && r.type === where.type) ?? null,
+        ),
+        create: vi.fn(async ({ data }: { data: Tersimpan }) => {
+          rules.push(data);
+          return data;
+        }),
+      },
+      kategoriTujuan: {
+        findUnique: vi.fn(async ({ where }: { where: { nama: string } }) => (akunAda(where.nama) ? { id: `id-${where.nama}` } : null)),
+      },
+    };
+    return { db, rules };
+  }
+
+  it("data JSON valid: 43 aturan, tipe PEMASUKAN/PENGELUARAN, akun tujuan ada di KATEGORI_SEED, kunci unik", () => {
+    expect(ATURAN_LAMA_SEED).toHaveLength(43);
+    const akun = new Set(KATEGORI_SEED.map((k) => k.nama));
+    for (const r of ATURAN_LAMA_SEED) {
+      expect(["PEMASUKAN", "PENGELUARAN"]).toContain(r.type);
+      expect(akun.has(r.kategoriTujuan)).toBe(true);
+      expect(r.kategoriTujuanTerdampak).toBeNull();
+      expect(r.logikaPerhitungan).toBe("TIDAK_BERPENGARUH");
+      expect(r.priority).toBeGreaterThanOrEqual(4);
+      expect(r.priority).toBeLessThanOrEqual(9);
+    }
+    const kunci = [...ATURAN_LAMA_SEED, ...ATURAN_BAWAAN_SEED].map((r) => `${r.type}:${r.keyword}`);
+    expect(new Set(kunci).size).toBe(48);
+  });
+
+  it("seed dua kali menghasilkan 48 aturan, tidak menggandakan, dan tidak menimpa aturan yang diubah", async () => {
+    const { db, rules } = buatDb();
+    expect((await seedRulesBawaan(db)).dibuat).toBe(5);
+    const res1 = await seedRulesLama(db);
+    expect(res1).toEqual({ dibuat: 43, dilewati: 0, tanpaAkun: [] });
+    expect(rules).toHaveLength(48);
+
+    const lama = rules.find((r) => r.keyword === ATURAN_LAMA_SEED[0].keyword)!;
+    lama.priority = 99;
+    lama.targetValue = "Diubah Pengguna";
+
+    await seedRulesBawaan(db);
+    const res2 = await seedRulesLama(db);
+    expect(res2).toEqual({ dibuat: 0, dilewati: 43, tanpaAkun: [] });
+    expect(rules).toHaveLength(48);
+    expect(lama.priority).toBe(99);
+    expect(lama.targetValue).toBe("Diubah Pengguna");
+  });
+
+  it("aturan bawaan baru (100) selalu lebih tinggi dari aturan lama", async () => {
+    const { db, rules } = buatDb();
+    await seedRulesBawaan(db);
+    await seedRulesLama(db);
+    const prioLama = Math.max(...ATURAN_LAMA_SEED.map((r) => r.priority));
+    expect(Math.min(...ATURAN_BAWAAN_SEED.map((r) => r.priority))).toBeGreaterThan(prioLama);
+    expect(rules.filter((r) => r.priority === 100)).toHaveLength(5);
+  });
+
+  it("melewati aturan yang akunnya tidak ada dengan catatan, tanpa gagal", async () => {
+    const { db, rules } = buatDb((nama) => nama !== "Kas Berjalan");
+    const res = await seedRulesLama(db);
+    expect(res.dibuat).toBe(0);
+    expect(res.tanpaAkun).toHaveLength(43);
+    expect(rules).toHaveLength(0);
   });
 });
