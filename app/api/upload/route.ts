@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     const siap = await siapkanUpload(type, buffer, ctx);
     const ringkas = {
       type, totalRows: siap.totalRows, validRows: siap.rows.length, failedRows: siap.errors.length,
-      duplicateRows: siap.duplikat.length, categorizedRows: siap.dikategorikan,
+      duplicateRows: siap.duplikat.length, categorizedRows: siap.dikategorikan, asetDidaftarkan: siap.asetDidaftarkan,
       errors: siap.errors.slice(0, 100), duplicates: siap.duplikat.slice(0, 100),
     };
 

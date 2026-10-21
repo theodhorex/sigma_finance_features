@@ -19,7 +19,8 @@ Daftar optimasi ada di komentar kepala schema.
 | Penyusutan | tidak ada tabel | `PenyusutanAset` |
 | `UploadBatch` | hanya `totalRows` | + `successRows`, `failedRows`, `errorDetails` |
 | `AsetHistory.changes` | `TEXT` | `JSON` |
-| Kolom baru | - | `noReferensi`, `noSeri`, `supplier`, `bungaPersen`, `nominalTujuan` |
+| Kolom baru | - | `noReferensi`, `noSeri`, `supplier`, `bungaPersen`, `nominalTujuan`, `Aset.pengeluaranId` |
+| Aset dari Pengeluaran | tidak terhubung | `Aset.pengeluaranId` (`CHAR(36)` unique nullable, FK ke `Pengeluaran.id`, onDelete: SetNull) |
 
 ## Invarian di service layer
 1. Per `grupId` di `JurnalNeraca`: total DEBIT = total KREDIT.

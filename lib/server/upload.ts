@@ -7,7 +7,7 @@ import { endOfMonth } from "./dates";
 import { jadwalPenyusutan } from "./depresiasi";
 import { assignFingerprints } from "./fingerprint";
 import {
-  jurnalLiabilitas, jurnalPenyusutan, jurnalPerolehanAset, jurnalTransaksiKas, jurnalTransfer, JurnalError, postJurnal, type JurnalGroup,
+  AKUN, jurnalLiabilitas, jurnalPenyusutan, jurnalPerolehanAset, jurnalTransaksiKas, jurnalTransfer, JurnalError, postJurnal, type JurnalGroup,
 } from "./jurnal";
 import { toIdr } from "./kurs";
 import {
@@ -36,6 +36,7 @@ export interface BarisSiap {
   data: Record<string, unknown>; // siap untuk createMany (tanpa uploadBatchId)
   groups: JurnalGroup[];
   penyusutan: { id: string; asetId: string; tahun: number; bulan: number; nominal: number }[];
+  aset?: Record<string, unknown>;
 }
 
 export interface HasilSiap {
@@ -45,6 +46,7 @@ export interface HasilSiap {
   errors: BarisGalat[];
   duplikat: BarisGalat[];
   dikategorikan: number; // baris yang kategori/lini bisnisnya diisi otomatis dari rule
+  asetDidaftarkan: number;
 }
 
 const lewat = (e: unknown, errors: BarisGalat[], baris: number) => {
@@ -53,7 +55,7 @@ const lewat = (e: unknown, errors: BarisGalat[], baris: number) => {
 };
 
 export async function siapkanUpload(type: TipeUpload, buffer: Buffer, ctx: KonteksUpload): Promise<HasilSiap> {
-  const out: HasilSiap = { type, totalRows: 0, rows: [], errors: [], duplikat: [], dikategorikan: 0 };
+  const out: HasilSiap = { type, totalRows: 0, rows: [], errors: [], duplikat: [], dikategorikan: 0, asetDidaftarkan: 0 };
   const rulesTipe = ctx.rules.filter((r) => r.type === type);
 
   if (type === "PEMASUKAN") {
@@ -87,7 +89,23 @@ export async function siapkanUpload(type: TipeUpload, buffer: Buffer, ctx: Konte
       const id = randomUUID();
       try {
         const groups = [jurnalTransaksiKas({ tipe: "PENGELUARAN", id, tanggal: d.tanggal, nominal: toIdr(d.nominal, d.mataUang, ctx.usdRate), deskripsi: d.nama.slice(0, 191), rule: k.rule })];
-        out.rows.push({ excelRow, id, groups, penyusutan: [], data: { ...d, kategori: k.nilai || FALLBACK_KATEGORI, fingerprint: fps[i], id } });
+        let aset: Record<string, unknown> | undefined;
+        if (k.rule?.terdampak?.nama === AKUN.ASET_TETAP && k.rule.logika === "MENAMBAH_KATEGORI_LAIN") {
+          out.asetDidaftarkan++;
+          const ref = d.noReferensi ? d.noReferensi : id;
+          aset = {
+            id: randomUUID(),
+            namaAset: d.nama,
+            hargaBeli: toIdr(d.nominal, d.mataUang, ctx.usdRate),
+            tahunPembelian: d.tanggal,
+            umurEkonomisThn: null,
+            nilaiResidu: null,
+            kode: null,
+            keterangan: `Dibeli lewat pengeluaran ${ref}`,
+            pengeluaranId: id,
+          };
+        }
+        out.rows.push({ excelRow, id, groups, penyusutan: [], aset, data: { ...d, kategori: k.nilai || FALLBACK_KATEGORI, fingerprint: fps[i], id } });
       } catch (e) { lewat(e, out.errors, excelRow); }
     });
   } else if (type === "PINDAH_AKUN") {
@@ -156,6 +174,7 @@ export interface HasilSimpan {
   failedRows: number;
   duplicateRows: number;
   categorizedRows: number;
+  asetDidaftarkan: number;
   jurnalRows: number;
 }
 
@@ -170,7 +189,7 @@ export async function simpanUpload(db: PrismaClient, filename: string, h: HasilS
     await db.uploadBatch.create({
       data: { id: batchId, filename: aman, type: h.type, status: "FAILED", totalRows: h.totalRows, successRows: 0, failedRows: gagal, errorDetails: errorDetails as never },
     });
-    return { batchId, status: "FAILED", totalRows: h.totalRows, successRows: 0, failedRows: gagal, duplicateRows: h.duplikat.length, categorizedRows: 0, jurnalRows: 0 };
+    return { batchId, status: "FAILED", totalRows: h.totalRows, successRows: 0, failedRows: gagal, duplicateRows: h.duplikat.length, categorizedRows: 0, asetDidaftarkan: 0, jurnalRows: 0 };
   }
 
   let jurnalRows = 0;
@@ -190,6 +209,8 @@ export async function simpanUpload(db: PrismaClient, filename: string, h: HasilS
           case "LIABILITAS": await tx.liabilitas.createMany({ data: c as never }); break;
         }
       }
+      const asetBaru = h.rows.flatMap((r) => (r.aset ? [{ ...r.aset, uploadBatchId: batchId }] : []));
+      for (const c of chunks(asetBaru)) await tx.aset.createMany({ data: c as never });
       const susut = h.rows.flatMap((r) => r.penyusutan);
       for (const c of chunks(susut)) await tx.penyusutanAset.createMany({ data: c });
       jurnalRows = await postJurnal(tx, h.rows.flatMap((r) => r.groups), akunByNama);
@@ -203,5 +224,5 @@ export async function simpanUpload(db: PrismaClient, filename: string, h: HasilS
     });
     throw e;
   }
-  return { batchId, status: "PROCESSED", totalRows: h.totalRows, successRows: h.rows.length, failedRows: gagal, duplicateRows: h.duplikat.length, categorizedRows: h.dikategorikan, jurnalRows };
+  return { batchId, status: "PROCESSED", totalRows: h.totalRows, successRows: h.rows.length, failedRows: gagal, duplicateRows: h.duplikat.length, categorizedRows: h.dikategorikan, asetDidaftarkan: h.asetDidaftarkan, jurnalRows };
 }

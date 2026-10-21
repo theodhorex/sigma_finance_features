@@ -181,6 +181,7 @@ model Pengeluaran {
   uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
 
   jurnalNeraca JurnalNeraca[]
+  aset         Aset?
 
   createdAt DateTime @default(now())
 
@@ -210,6 +211,9 @@ model Aset {
 
   uploadBatchId String      @db.Char(36)
   uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+
+  pengeluaranId String?      @unique @db.Char(36)
+  pengeluaran   Pengeluaran? @relation(fields: [pengeluaranId], references: [id], onDelete: SetNull)
 
   history      AsetHistory[]
   penyusutan   PenyusutanAset[]
