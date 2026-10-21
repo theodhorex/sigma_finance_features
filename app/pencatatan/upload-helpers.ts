@@ -75,3 +75,22 @@ export function acuanCards(baru: number, a: RingkasanAcuan): { label: string; va
     { label: "Terdaftar sebagai aset", value: a.asetDidaftarkan, tone: "info" as const },
   ].filter((c, i) => i === 0 || c.value > 0);
 }
+
+/** Format metadata baris kedua pada tabel riwayat untuk tampilan layar sempit (ponsel). */
+export function formatUploadMeta(
+  tipe: string,
+  waktu: string,
+  total: number,
+  sukses: number,
+  gagal: number
+): string {
+  const parts = [
+    tipe,
+    waktu,
+    `${sukses.toLocaleString("id-ID")}/${total.toLocaleString("id-ID")} tersimpan`,
+  ];
+  if (gagal > 0) {
+    parts.push(`${gagal.toLocaleString("id-ID")} gagal`);
+  }
+  return parts.join(" · ");
+}

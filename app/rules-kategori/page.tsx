@@ -13,10 +13,8 @@ function RulesSkeleton() {
   return (
     <div className="space-y-6" role="status" aria-label="Memuat aturan kategorisasi">
       <div className="skeleton h-12 w-64" />
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-4 skeleton h-[520px]" />
-        <div className="xl:col-span-8 skeleton h-[520px]" />
-      </div>
+      <div className="skeleton h-14 w-full" />
+      <div className="skeleton h-[520px] w-full" />
     </div>
   );
 }

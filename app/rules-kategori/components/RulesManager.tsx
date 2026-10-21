@@ -22,6 +22,7 @@ export default function RulesManager({
   const [rules, setRules] = useState<RuleDetail[]>(initialRules);
   const [filterType, setFilterType] = useState<TipeUploadRule | "ALL">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<RuleDetail | null>(null);
   const [deletingRule, setDeletingRule] = useState<RuleDetail | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -51,18 +52,22 @@ export default function RulesManager({
     if (isEdit) {
       setRules((prev) => prev.map((r) => (r.id === savedRule.id ? savedRule : r)));
       setEditingRule(null);
+      setIsFormOpen(false);
     } else {
       setRules((prev) => [savedRule, ...prev]);
+      setIsFormOpen(false);
     }
   };
 
   const handleCancelEdit = () => {
     setEditingRule(null);
     setActionError(null);
+    setIsFormOpen(false);
   };
 
   const handleEdit = (rule: RuleDetail) => {
     setEditingRule(rule);
+    setIsFormOpen(true);
     setActionError(null);
     // Smooth scroll to form if on mobile/smaller screens
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -137,32 +142,30 @@ export default function RulesManager({
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* Form Col */}
-        <div className="xl:col-span-4">
-          <RuleForm
-            key={editingRule?.id ?? "new"}
-            kategoriList={kategoriOptions}
-            editingRule={editingRule}
-            onCancelEdit={handleCancelEdit}
-            onSuccess={handleSuccess}
-          />
-        </div>
+      <div className="space-y-6">
+        {/* Form Col (Folded panel) */}
+        <RuleForm
+          key={editingRule?.id ?? "new"}
+          kategoriList={kategoriOptions}
+          editingRule={editingRule}
+          isOpen={isFormOpen}
+          onToggleOpen={() => setIsFormOpen((prev) => !prev)}
+          onCancelEdit={handleCancelEdit}
+          onSuccess={handleSuccess}
+        />
 
-        {/* Table Col */}
-        <div className="xl:col-span-8">
-          <RuleTable
-            rules={visibleRules}
-            filterType={filterType}
-            searchQuery={searchQuery}
-            onFilterChange={setFilterType}
-            onSearchChange={setSearchQuery}
-            onEdit={handleEdit}
-            onDeleteClick={handleDeleteClick}
-            onToggleActive={handleToggleActive}
-            togglingId={togglingId}
-          />
-        </div>
+        {/* Table Col (Full width) */}
+        <RuleTable
+          rules={visibleRules}
+          filterType={filterType}
+          searchQuery={searchQuery}
+          onFilterChange={setFilterType}
+          onSearchChange={setSearchQuery}
+          onEdit={handleEdit}
+          onDeleteClick={handleDeleteClick}
+          onToggleActive={handleToggleActive}
+          togglingId={togglingId}
+        />
       </div>
 
       <DeleteConfirmDialog

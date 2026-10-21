@@ -1,6 +1,7 @@
 "use client";
 
 import type { RuleDetail, TipeUploadRule } from "@/lib/types/rules";
+import { formatRuleSecondaryMeta } from "./rule-helpers";
 import {
   ArrowRightIcon,
   Pencil,
@@ -110,25 +111,16 @@ export default function RuleTable({
           role="region"
           aria-label="Tabel Aturan Kategorisasi"
         >
-          <table className="tbl tbl-fit">
-            <colgroup>
-              <col className="w-[22%]" />
-              <col className="w-[24%]" />
-              <col className="w-[18%]" />
-              <col className="w-[18%]" />
-              <col className="w-[6%]" />
-              <col className="w-[6%]" />
-              <col className="w-[6%]" />
-            </colgroup>
+          <table className="tbl tbl-fit w-full">
             <thead>
               <tr>
-                <th scope="col" className="pl-4!">Keyword & Tipe</th>
-                <th scope="col">Akun Neraca & Label</th>
-                <th scope="col">Logika Perhitungan</th>
-                <th scope="col">Akun Terdampak</th>
-                <th scope="col" className="num">Prio</th>
-                <th scope="col" className="text-center">Aktif</th>
-                <th scope="col" className="text-center pr-4!">Aksi</th>
+                <th scope="col" className="pl-4! text-left">Keyword & Tipe</th>
+                <th scope="col" className="hidden sm:table-cell text-left">Akun Neraca & Label</th>
+                <th scope="col" className="hidden sm:table-cell text-left">Logika Perhitungan</th>
+                <th scope="col" className="hidden sm:table-cell text-left">Akun Terdampak</th>
+                <th scope="col" className="num hidden sm:table-cell">Prio</th>
+                <th scope="col" className="text-center w-14 sm:w-auto">Aktif</th>
+                <th scope="col" className="text-center pr-4! w-16 sm:w-auto">Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -139,6 +131,14 @@ export default function RuleTable({
                   ? PILAR_BADGE[rule.kategoriTujuanTerdampak.kategoriNeraca]
                   : null;
                 const isToggling = togglingId === rule.id;
+                const secondaryMeta = formatRuleSecondaryMeta(
+                  pilarUtamaCfg.label,
+                  rule.kategoriTujuan.nama,
+                  rule.targetValue,
+                  pilarTerdampakCfg?.label,
+                  rule.kategoriTujuanTerdampak?.nama,
+                  rule.priority
+                );
 
                 return (
                   <tr
@@ -150,15 +150,18 @@ export default function RuleTable({
                       <div className="font-mono text-xs font-semibold text-fg truncate" title={rule.keyword}>
                         {rule.keyword}
                       </div>
-                      <div className="mt-0.5">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                         <span className={`badge text-[10px] py-0 px-1.5 ${tipeCfg.cls}`}>
                           {tipeCfg.label}
                         </span>
                       </div>
+                      <div className="text-[10px] text-muted sm:hidden mt-1 break-words">
+                        {secondaryMeta}
+                      </div>
                     </td>
 
                     {/* 2. Akun Neraca & Label */}
-                    <td>
+                    <td className="hidden sm:table-cell">
                       <div className="flex items-center gap-1.5 truncate">
                         <span className={`badge text-[10px] py-0 px-1.5 ${pilarUtamaCfg.cls}`}>
                           {pilarUtamaCfg.label}
@@ -176,7 +179,7 @@ export default function RuleTable({
                     </td>
 
                     {/* 3. Logika Perhitungan */}
-                    <td>
+                    <td className="hidden sm:table-cell">
                       {rule.logikaPerhitungan === "TIDAK_BERPENGARUH" ? (
                         <span className="badge text-[10px] bg-surface-2 text-muted">
                           1 Sisi (Kas/Utama)
@@ -193,7 +196,7 @@ export default function RuleTable({
                     </td>
 
                     {/* 4. Akun Terdampak */}
-                    <td>
+                    <td className="hidden sm:table-cell">
                       {rule.kategoriTujuanTerdampak && pilarTerdampakCfg ? (
                         <div className="flex items-center gap-1.5 truncate">
                           <span className={`badge text-[10px] py-0 px-1.5 ${pilarTerdampakCfg.cls}`}>
@@ -210,12 +213,12 @@ export default function RuleTable({
                     </td>
 
                     {/* 5. Prioritas */}
-                    <td className="num font-mono text-xs text-muted">
+                    <td className="num font-mono text-xs text-muted hidden sm:table-cell">
                       {rule.priority}
                     </td>
 
                     {/* 6. Toggle Aktif */}
-                    <td className="text-center">
+                    <td className="text-center w-14 sm:w-auto">
                       <button
                         type="button"
                         onClick={() => onToggleActive(rule)}
@@ -223,7 +226,7 @@ export default function RuleTable({
                         aria-label={`Ubah status aktif aturan ${rule.keyword}. Saat ini ${
                           rule.isActive ? "aktif" : "nonaktif"
                         }`}
-                        className="inline-flex items-center justify-center p-1 rounded-md hover:bg-surface-2 transition-colors cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center justify-center p-1 rounded-[var(--radius-ctl)] hover:bg-surface-2 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         {isToggling ? (
                           <Spinner className="size-4 text-muted" />
@@ -240,14 +243,14 @@ export default function RuleTable({
                     </td>
 
                     {/* 7. Aksi */}
-                    <td className="text-center pr-4!">
+                    <td className="text-center pr-4! w-16 sm:w-auto">
                       <div className="flex items-center justify-center gap-1">
                         <button
                           type="button"
                           onClick={() => onEdit(rule)}
-                          aria-label={`Edit aturan ${rule.keyword}`}
+                          aria-label={`Ubah aturan ${rule.keyword}`}
                           className="p-1.5 rounded-[var(--radius-ctl)] text-muted hover:text-info hover:bg-info/10 transition-colors"
-                          title="Edit Aturan"
+                          title="Ubah Aturan"
                         >
                           <Pencil className="size-3.5" />
                         </button>

@@ -6,7 +6,7 @@ export default function Page() {
   return (
     <div className="space-y-6">
       <UploadWizard />
-      <Suspense fallback={<div className="skeleton h-64" role="status" aria-label="Memuat riwayat upload" />}>
+      <Suspense fallback={<div className="skeleton h-64" role="status" aria-label="Memuat riwayat unggah" />}>
         <UploadHistory />
       </Suspense>
     </div>

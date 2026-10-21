@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { KOLOM } from "@/lib/server/parsers";
 import { MAX_FILE_BYTES } from "@/lib/server/upload";
-import { UPLOAD_TYPES, buildTemplateCsv, csvCell, validateFile } from "@/app/pencatatan/upload-helpers";
+import { UPLOAD_TYPES, buildTemplateCsv, csvCell, formatUploadMeta, validateFile } from "@/app/pencatatan/upload-helpers";
 
 describe("validateFile", () => {
   it("menerima csv/xlsx/xls (tanpa peduli huruf besar)", () => {
@@ -44,5 +44,19 @@ describe("UPLOAD_TYPES & buildTemplateCsv", () => {
   });
   it("header berisi koma/kurung tetap valid", () => {
     expect(buildTemplateCsv("ASET")).toContain("Umur Ekonomis (Tahun)");
+  });
+});
+
+describe("formatUploadMeta", () => {
+  it("menggabungkan tipe, waktu, dan jumlah tersimpan saat gagal 0", () => {
+    expect(formatUploadMeta("Pemasukan", "21 Okt 2026, 14.10", 10, 10, 0)).toBe(
+      "Pemasukan · 21 Okt 2026, 14.10 · 10/10 tersimpan"
+    );
+  });
+
+  it("menyertakan jumlah gagal saat gagal > 0", () => {
+    expect(formatUploadMeta("Pengeluaran", "21 Okt 2026, 14.12", 10, 8, 2)).toBe(
+      "Pengeluaran · 21 Okt 2026, 14.12 · 8/10 tersimpan · 2 gagal"
+    );
   });
 });

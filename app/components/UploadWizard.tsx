@@ -65,11 +65,11 @@ function sel(v: unknown): string {
 
 const TONE = { ok: "text-ok", info: "text-info", "": "" } as const; // kelas literal agar terdeteksi Tailwind
 
-function Stat({ label, value, cls = "" }: { label: string; value: number; cls?: string }) {
+function CompactStat({ label, value, cls = "" }: { label: string; value: number; cls?: string }) {
   return (
-    <div className="rounded-xl border border-line bg-surface-2/60 px-4 py-3">
-      <dt className="text-[13px] text-muted">{label}</dt>
-      <dd className={`mt-1 text-2xl leading-8 font-bold tabular-nums ${cls}`}>{value.toLocaleString("id-ID")}</dd>
+    <div className="flex items-center gap-2 rounded-[var(--radius-ctl)] border border-line bg-surface-2/60 px-3 py-1.5 text-xs">
+      <dt className="text-muted">{label}:</dt>
+      <dd className={`font-bold tabular-nums ${cls}`}>{value.toLocaleString("id-ID")}</dd>
     </div>
   );
 }
@@ -200,15 +200,24 @@ export default function UploadWizard() {
   return (
     <section aria-labelledby="wizard-title" className="card">
       <div className="card-head">
-      <h2 id="wizard-title" className="card-title">Pencatatan Data</h2>
-      <ol className="flex flex-wrap gap-2 text-[13px]" aria-label="Langkah">
-        {STEPS.map((s, i) => (
-          <li key={s} aria-current={step === i + 1 ? "step" : undefined}
-            className={`rounded-[var(--radius-ctl)] px-3 py-1 font-semibold ${step === i + 1 ? "bg-pill text-pill-fg" : step > i + 1 ? "border border-ok/40 text-ok" : "border border-line text-muted"}`}>
-            {i + 1}. {s}
-          </li>
-        ))}
-      </ol>
+        <h2 id="wizard-title" className="card-title">Pencatatan Data</h2>
+        <ol className="flex flex-wrap gap-2 text-xs" aria-label="Langkah">
+          {STEPS.map((s, i) => (
+            <li
+              key={s}
+              aria-current={step === i + 1 ? "step" : undefined}
+              className={`rounded-[var(--radius-ctl)] px-2.5 py-0.5 font-semibold ${
+                step === i + 1
+                  ? "bg-pill text-pill-fg"
+                  : step > i + 1
+                  ? "border border-ok/40 text-ok"
+                  : "border border-line text-muted"
+              }`}
+            >
+              {i + 1}. {s}
+            </li>
+          ))}
+        </ol>
       </div>
       <div className="card-body">
 
@@ -220,44 +229,83 @@ export default function UploadWizard() {
       )}
 
       {step === 1 && (
-        <div>
-          <h3 ref={headingRef} tabIndex={-1} className="text-base font-semibold outline-none">Langkah 1: pilih tipe data dan file</h3>
-          <div className="mt-4 max-w-sm">
-            <label htmlFor="tipe" className="block text-sm font-medium">Tipe data</label>
-            <select id="tipe" value={type} onChange={(e) => setType(e.target.value as TipeUpload)}
-              aria-describedby={isAcuanType(type) ? "acuan-hint" : undefined}
-              className="field mt-1.5">
-              {UPLOAD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
-          </div>
+        <div className="space-y-4">
+          <h3 ref={headingRef} tabIndex={-1} className="text-base font-semibold outline-none">
+            Langkah 1: pilih tipe data dan file
+          </h3>
 
-          {isAcuanType(type) && <p id="acuan-hint" className="mt-2 max-w-prose text-[13px] text-muted">{ACUAN_HINT}</p>}
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-full sm:max-w-xs">
+              <label htmlFor="tipe" className="block text-xs sm:text-sm font-medium">Tipe data</label>
+              <select
+                id="tipe"
+                value={type}
+                onChange={(e) => setType(e.target.value as TipeUpload)}
+                aria-describedby={isAcuanType(type) ? "acuan-hint" : undefined}
+                className="field mt-1.5"
+              >
+                {UPLOAD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </select>
+            </div>
 
-          <div className="mt-4 rounded-xl border border-line bg-surface-2/60 p-4 text-sm">
-            <p className="font-medium">Kolom yang diperlukan ({typeInfo.label}), pada baris pertama:</p>
-            <p className="mt-1 text-muted">{typeInfo.kolom.join(", ")}</p>
-            <button type="button" onClick={unduhTemplate} className={`${btnGhost} mt-3`}>
+            <button type="button" onClick={unduhTemplate} className={`${btnGhost} min-h-[2.5rem]`}>
               <Download className="size-4" /> Unduh template CSV
             </button>
           </div>
+
+          <details className="rounded-lg border border-line bg-surface-2/40 p-3 text-xs sm:text-sm">
+            <summary className="cursor-pointer font-medium text-fg select-none">
+              Petunjuk kolom
+            </summary>
+            <div className="mt-2 text-xs sm:text-sm space-y-1">
+              <p className="font-medium">Kolom yang diperlukan ({typeInfo.label}), pada baris pertama:</p>
+              <p className="text-muted">{typeInfo.kolom.join(", ")}</p>
+            </div>
+          </details>
+
+          {isAcuanType(type) && (
+            <p id="acuan-hint" className="max-w-prose text-[13px] text-muted">{ACUAN_HINT}</p>
+          )}
 
           <label
             htmlFor="berkas"
             onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
             onDrop={(e) => { e.preventDefault(); setDragging(false); pilih(e.dataTransfer.files[0]); }}
-            className={`mt-4 flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed px-4 py-10 text-center text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)] ${dragging ? "border-violet bg-violet/10" : "border-line hover:border-violet/60 hover:bg-surface-2"}`}
+            className={`flex cursor-pointer flex-col sm:flex-row items-center gap-3 sm:gap-4 rounded-xl border-2 border-dashed px-4 py-4 text-center sm:text-left text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)] ${dragging ? "border-violet bg-violet/10" : "border-line hover:border-violet/60 hover:bg-surface-2"}`}
           >
-            <span className="grid size-12 place-items-center rounded-full bg-surface-2 text-muted"><Upload className="size-6" /></span>
-            <span className="font-medium">Seret file ke sini atau tekan untuk memilih</span>
-            <span className="text-[13px] text-muted">.csv, .xlsx, .xls — maksimum 10 MB</span>
-            <input ref={inputRef} id="berkas" type="file" accept=".csv,.xlsx,.xls" className="sr-only"
-              onChange={(e) => pilih(e.target.files?.[0])} />
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted">
+              <Upload className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <span className="block font-medium">Seret file ke sini atau tekan untuk memilih</span>
+              <span className="block text-[13px] text-muted mt-0.5">.csv, .xlsx, .xls — maksimum 10 MB</span>
+            </div>
+            <input
+              ref={inputRef}
+              id="berkas"
+              type="file"
+              accept=".csv,.xlsx,.xls"
+              className="sr-only"
+              onChange={(e) => pilih(e.target.files?.[0])}
+            />
           </label>
-          {file && <p className="mt-3 text-sm">File terpilih: <span className="font-semibold break-all">{file.name}</span> <span className="text-muted">({(file.size / 1024).toFixed(1)} KB)</span></p>}
 
-          <div className="mt-5">
-            <button type="button" onClick={lihatPratinjau} disabled={!file || busy !== null} className={btnPrimary}>
+          {file && (
+            <p className="text-sm">
+              File terpilih: <span className="font-semibold break-all">{file.name}</span>{" "}
+              <span className="text-muted">({(file.size / 1024).toFixed(1)} KB)</span>
+            </p>
+          )}
+
+          {/* Sticky action bar */}
+          <div className="sticky bottom-0 z-10 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 py-3 bg-surface/95 backdrop-blur-xs border-t border-line flex flex-wrap items-center gap-3 rounded-b-[var(--radius-card)]">
+            <button
+              type="button"
+              onClick={lihatPratinjau}
+              disabled={!file || busy !== null}
+              className={btnPrimary}
+            >
               {busy === "preview" ? "Membaca file…" : "Lihat pratinjau"}
             </button>
           </div>
@@ -270,16 +318,18 @@ export default function UploadWizard() {
             Langkah 2: pratinjau {UPLOAD_TYPES.find((t) => t.value === preview.type)?.label} — {file?.name}
           </h3>
           <p className="mt-1 text-[13px] text-muted">Belum ada data yang disimpan. Periksa hasil di bawah, lalu tekan Simpan.</p>
-          <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <Stat label="Total baris" value={preview.totalRows} />
-            <Stat label="Valid" value={preview.validRows} cls="text-ok" />
-            <Stat label="Error" value={preview.failedRows} cls={preview.failedRows ? "text-bad" : ""} />
-            <Stat label="Duplikat" value={preview.duplicateRows} cls={preview.duplicateRows ? "text-warn" : ""} />
-            <Stat label="Terkategori otomatis" value={preview.categorizedRows} cls="text-info" />
+
+          <dl className="mt-4 flex flex-wrap gap-2" aria-label="Ringkasan pratinjau data">
+            <CompactStat label="Total baris" value={preview.totalRows} />
+            <CompactStat label="Valid" value={preview.validRows} cls="text-ok" />
+            <CompactStat label="Error" value={preview.failedRows} cls={preview.failedRows ? "text-bad" : ""} />
+            <CompactStat label="Duplikat" value={preview.duplicateRows} cls={preview.duplicateRows ? "text-warn" : ""} />
+            <CompactStat label="Terkategori otomatis" value={preview.categorizedRows} cls="text-info" />
+            {acuanCards(preview.validRows, preview.acuan).map((c) => (
+              <CompactStat key={c.label} label={c.label} value={c.value} cls={TONE[c.tone]} />
+            ))}
           </dl>
-          <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Ringkasan perubahan">
-            {acuanCards(preview.validRows, preview.acuan).map((c) => <Stat key={c.label} label={c.label} value={c.value} cls={TONE[c.tone]} />)}
-          </dl>
+
           <PeringatanBox items={preview.acuan.peringatan} />
 
           <h4 className="mt-6 text-sm font-semibold">Contoh baris valid ({preview.sample.length} pertama)</h4>
@@ -312,13 +362,18 @@ export default function UploadWizard() {
           <IssueList title="Baris error" items={preview.errors} cls="text-bad" />
           <IssueList title="Baris duplikat (dilewati)" items={preview.duplicates} cls="text-warn" />
 
-          <div className="mt-6 flex flex-wrap gap-3">
-            <button type="button" onClick={simpan} disabled={preview.validRows === 0 || busy !== null} className={btnPrimary}>
-              {busy === "save" ? "Menyimpan…" : `Simpan ${preview.validRows.toLocaleString("id-ID")} baris`}
-            </button>
-            <button type="button" onClick={ulang} disabled={busy !== null} className={btnGhost}>Ganti file</button>
+          {/* Sticky action bar */}
+          <div className="sticky bottom-0 z-10 mt-6 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 py-3 bg-surface/95 backdrop-blur-xs border-t border-line flex flex-wrap items-center justify-between gap-3 rounded-b-[var(--radius-card)]">
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" onClick={simpan} disabled={preview.validRows === 0 || busy !== null} className={btnPrimary}>
+                {busy === "save" ? "Menyimpan…" : `Simpan ${preview.validRows.toLocaleString("id-ID")} baris`}
+              </button>
+              <button type="button" onClick={ulang} disabled={busy !== null} className={btnGhost}>Ganti file</button>
+            </div>
+            {preview.validRows === 0 && (
+              <p className="text-xs text-muted">Tidak ada baris valid, jadi tombol Simpan dinonaktifkan.</p>
+            )}
           </div>
-          {preview.validRows === 0 && <p className="mt-2 text-[13px] text-muted">Tidak ada baris valid, jadi tombol Simpan dinonaktifkan.</p>}
         </div>
       )}
 
@@ -328,19 +383,21 @@ export default function UploadWizard() {
             Langkah 3: {hasil.ok ? "berhasil disimpan" : hasil.saved ? "gagal disimpan" : "tidak ada yang disimpan"}
           </h3>
           <p className="mt-2 text-sm">{hasil.message}</p>
-          <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Tersimpan" value={hasil.successRows} cls="text-ok" />
-            <Stat label="Error" value={hasil.failedRows} cls={hasil.failedRows ? "text-bad" : ""} />
-            <Stat label="Duplikat dilewati" value={hasil.duplicateRows} cls={hasil.duplicateRows ? "text-warn" : ""} />
-            <Stat label="Total baris" value={hasil.totalRows} />
-          </dl>
-          <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Ringkasan perubahan">
-            {acuanCards(hasil.successRows, hasil.acuan).map((c) => <Stat key={c.label} label={c.label} value={c.value} cls={TONE[c.tone]} />)}
+          <dl className="mt-4 flex flex-wrap gap-2" aria-label="Ringkasan hasil simpan data">
+            <CompactStat label="Tersimpan" value={hasil.successRows} cls="text-ok" />
+            <CompactStat label="Error" value={hasil.failedRows} cls={hasil.failedRows ? "text-bad" : ""} />
+            <CompactStat label="Duplikat dilewati" value={hasil.duplicateRows} cls={hasil.duplicateRows ? "text-warn" : ""} />
+            <CompactStat label="Total baris" value={hasil.totalRows} />
+            {acuanCards(hasil.successRows, hasil.acuan).map((c) => (
+              <CompactStat key={c.label} label={c.label} value={c.value} cls={TONE[c.tone]} />
+            ))}
           </dl>
           <PeringatanBox items={hasil.acuan.peringatan} />
           <IssueList title="Baris error" items={hasil.errors} cls="text-bad" />
           <IssueList title="Baris duplikat (dilewati)" items={hasil.duplicates} cls="text-warn" />
-          <div className="mt-6 flex flex-wrap gap-3">
+
+          {/* Sticky action bar */}
+          <div className="sticky bottom-0 z-10 mt-6 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 py-3 bg-surface/95 backdrop-blur-xs border-t border-line flex flex-wrap items-center gap-3 rounded-b-[var(--radius-card)]">
             <Link href="/" className={btnPrimary}>Lihat dashboard</Link>
             <button type="button" onClick={ulang} className={btnGhost}>Unggah file lain</button>
           </div>

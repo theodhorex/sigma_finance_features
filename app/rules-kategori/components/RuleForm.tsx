@@ -13,6 +13,8 @@ import { Plus, Pencil, CloseIcon, Spinner } from "./RuleIcons";
 interface RuleFormProps {
   kategoriList: KategoriTujuanRef[];
   editingRule: RuleDetail | null;
+  isOpen: boolean;
+  onToggleOpen: () => void;
   onCancelEdit: () => void;
   onSuccess: (savedRule: RuleDetail, isEdit: boolean) => void;
 }
@@ -39,6 +41,8 @@ const LOGIKA_OPTIONS: { value: LogikaRule; label: string }[] = [
 export default function RuleForm({
   kategoriList,
   editingRule,
+  isOpen,
+  onToggleOpen,
   onCancelEdit,
   onSuccess,
 }: RuleFormProps) {
@@ -182,18 +186,30 @@ export default function RuleForm({
             {editingRule ? "Edit Aturan Kategorisasi" : "Tambah Aturan Baru"}
           </h2>
         </div>
-        {editingRule && (
+        <div className="flex items-center gap-2">
+          {editingRule && (
+            <button
+              type="button"
+              onClick={onCancelEdit}
+              className="btn btn-ghost py-1 px-2.5 min-h-0 text-xs"
+            >
+              <CloseIcon className="size-3.5" /> Batal Edit
+            </button>
+          )}
           <button
             type="button"
-            onClick={onCancelEdit}
+            onClick={onToggleOpen}
+            aria-expanded={isOpen}
+            aria-controls="rule-form-body"
             className="btn btn-ghost py-1 px-2.5 min-h-0 text-xs"
           >
-            <CloseIcon className="size-3.5" /> Batal Edit
+            {isOpen ? "Tutup" : "Buka"}
           </button>
-        )}
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="card-body space-y-4">
+      {isOpen && (
+        <form id="rule-form-body" onSubmit={handleSubmit} className="card-body space-y-4">
         {/* 1. Keyword */}
         <div>
           <label htmlFor="rule-keyword" className="block text-xs font-medium text-fg mb-1">
@@ -402,7 +418,7 @@ export default function RuleForm({
           ) : editingRule ? (
             <>
               <Pencil className="size-4" />
-              <span>Simpan Perubahan Rule</span>
+              <span>Simpan Perubahan Aturan</span>
             </>
           ) : (
             <>
@@ -412,6 +428,7 @@ export default function RuleForm({
           )}
         </button>
       </form>
+      )}
     </div>
   );
 }
