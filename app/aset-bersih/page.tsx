@@ -5,6 +5,7 @@ import type { AsetListResult } from "@/lib/types/aset";
 import ListSkeleton from "@/app/components/list/ListSkeleton";
 import { getSingleParam } from "@/app/components/list/helpers";
 import ListPagination from "@/app/components/list/ListPagination";
+import SaldoKasAwalCard from "@/app/components/SaldoKasAwalCard";
 import AsetSummaryCards from "./AsetSummaryCards";
 import AsetFilters from "./AsetFilters";
 import AsetTable from "./AsetTable";
@@ -47,6 +48,9 @@ async function AsetContent({ searchParams }: { searchParams: SP }) {
     <div className="space-y-6">
       {/* 4 Kartu Ringkasan Nilai Aset */}
       <AsetSummaryCards meta={result.meta} />
+
+      {/* Saldo Kas Awal (Kas Berjalan) */}
+      <SaldoKasAwalCard />
 
       {/* Filter Bar, Pencarian & Tombol Aksi */}
       <AsetFilters
