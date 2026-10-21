@@ -1,12 +1,15 @@
-import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { endOfMonth, isoDate } from "./dates";
+import { isoDate } from "./dates";
 import { getUsdIdrRate, toIdr } from "./kurs";
 import { toCsv, type Sel } from "./csv";
-import { AKUN, jurnalPenyusutan, postJurnal, type JurnalGroup } from "./jurnal";
-import { dataSusutLengkap, jadwalPenyusutan, type AsetUntukSusut } from "./depresiasi";
-import type { AkunRef } from "./types";
+import { dataSusutLengkap, type AsetUntukSusut } from "./depresiasi";
+import {
+  AsetError,
+  postPenyusutanBulananDenganDb,
+  postPenyusutanSampaiBulanIni,
+  type HasilPenyusutanOtomatis,
+} from "./penyusutan-otomatis";
 import type {
   AsetHistoryItem,
   AsetListResult,
@@ -20,12 +23,7 @@ import type {
   UpdateAsetInput,
 } from "@/lib/types/aset";
 
-export class AsetError extends Error {
-  constructor(message: string, public statusCode: number = 400) {
-    super(message);
-    this.name = "AsetError";
-  }
-}
+export { AsetError, postPenyusutanSampaiBulanIni, type HasilPenyusutanOtomatis };
 
 /** Paginasi clamp (page >= 1, limit 1..100). */
 export function clampPagination(page?: number, limit?: number): { page: number; limit: number; skip: number } {
@@ -439,14 +437,25 @@ export function validateAndDetectChanges(
 }
 
 /** Update aset dan tulis AsetHistory di dalam prisma.$transaction. */
-export async function updateAset(id: string, input: UpdateAsetInput): Promise<AsetRow> {
-  const result = await prisma.$transaction(async (tx) => {
+export async function updateAset(
+  id: string,
+  input: UpdateAsetInput,
+  db: typeof prisma = prisma,
+  hari?: Date
+): Promise<AsetRow> {
+  let perluSusutUlang = false;
+  const result = await db.$transaction(async (tx) => {
     const current = await tx.aset.findUnique({ where: { id } });
     if (!current) {
       throw new AsetError("Aset tidak ditemukan", 404);
     }
 
     const { data, changes, hasChanges } = validateAndDetectChanges(current, input);
+    perluSusutUlang =
+      "umurEkonomisThn" in changes ||
+      "nilaiResidu" in changes ||
+      "tahunPembelian" in changes ||
+      "hargaBeli" in changes;
 
     const updated = await tx.aset.update({
       where: { id },
@@ -467,7 +476,15 @@ export async function updateAset(id: string, input: UpdateAsetInput): Promise<As
     return updated;
   });
 
-  return toAsetRow(result);
+  if (perluSusutUlang) {
+    try {
+      await postPenyusutanSampaiBulanIni(db, hari);
+    } catch (err) {
+      console.error("[updateAset] Penyusutan otomatis gagal:", err);
+    }
+  }
+
+  return toAsetRow(result, hari);
 }
 
 /** Riwayat perubahan aset. */
@@ -861,138 +878,8 @@ export async function eksporAsetCsv(params: {
  */
 export async function postPenyusutanBulanan(
   year: number,
-  month: number
+  month: number,
+  db: typeof prisma = prisma
 ): Promise<PostDepresiasiResult> {
-  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
-    throw new AsetError("Tahun tidak valid (harus antara 2000 dan 2100).", 400);
-  }
-
-  // Normalisasi month: jika 0-11 -> bulan = month + 1; jika 1-12 -> bulan = month
-  let bulan: number;
-  let clientMonth: number;
-  if (month >= 0 && month <= 11) {
-    bulan = month + 1;
-    clientMonth = month;
-  } else if (month >= 1 && month <= 12) {
-    bulan = month;
-    clientMonth = month - 1;
-  } else {
-    throw new AsetError("Bulan tidak valid (harus 0-11 atau 1-12).", 400);
-  }
-
-  const tanggalAkhirBulan = endOfMonth(year, bulan);
-
-  const result = await prisma.$transaction(async (tx) => {
-    // Ambil master akun neraca untuk Akumulasi Penyusutan dan Modal Pemilik
-    const akunList = await tx.kategoriTujuan.findMany({
-      where: {
-        isActive: true,
-        nama: { in: [AKUN.AKUMULASI, AKUN.MODAL] },
-      },
-      select: { id: true, nama: true, kategoriNeraca: true, saldoNormal: true },
-    });
-    const akunByNama = new Map<string, AkunRef>(akunList.map((a) => [a.nama, a]));
-
-    if (!akunByNama.has(AKUN.AKUMULASI) || !akunByNama.has(AKUN.MODAL)) {
-      throw new AsetError("Akun neraca Akumulasi Penyusutan atau Modal Pemilik tidak ditemukan.", 500);
-    }
-
-    // Ambil semua aset
-    const allAssets = await tx.aset.findMany({
-      select: {
-        id: true,
-        namaAset: true,
-        hargaBeli: true,
-        nilaiResidu: true,
-        umurEkonomisThn: true,
-        tahunPembelian: true,
-      },
-    });
-
-    interface SusutDraft {
-      asetId: string;
-      namaAset: string;
-      nominal: number;
-    }
-
-    const drafts: SusutDraft[] = [];
-
-    for (const a of allAssets) {
-      const susutInput: AsetUntukSusut = {
-        hargaBeli: Number(a.hargaBeli),
-        nilaiResidu: a.nilaiResidu !== null ? Number(a.nilaiResidu) : null,
-        umurEkonomisThn: a.umurEkonomisThn,
-        tahunPembelian: a.tahunPembelian,
-      };
-
-      if (!dataSusutLengkap(susutInput)) continue;
-
-      const jadwal = jadwalPenyusutan(susutInput, year, bulan);
-      const targetBaris = jadwal.find((b) => b.tahun === year && b.bulan === bulan);
-      if (targetBaris && targetBaris.nominal > 0) {
-        drafts.push({
-          asetId: a.id,
-          namaAset: a.namaAset,
-          nominal: targetBaris.nominal,
-        });
-      }
-    }
-
-    // Idempotensi: hapus penyusutan & jurnal neraca penyusutan untuk (year, bulan) sebelumnya
-    const existing = await tx.penyusutanAset.findMany({
-      where: { tahun: year, bulan },
-      select: { id: true },
-    });
-
-    if (existing.length > 0) {
-      const existingIds = existing.map((e) => e.id);
-      await tx.jurnalNeraca.deleteMany({
-        where: { penyusutanId: { in: existingIds } },
-      });
-      await tx.penyusutanAset.deleteMany({
-        where: { id: { in: existingIds } },
-      });
-    }
-
-    let totalNominal = 0;
-    const groups: JurnalGroup[] = [];
-
-    for (const d of drafts) {
-      const penyusutanId = randomUUID();
-      await tx.penyusutanAset.create({
-        data: {
-          id: penyusutanId,
-          asetId: d.asetId,
-          tahun: year,
-          bulan,
-          nominal: d.nominal,
-        },
-      });
-
-      const g = jurnalPenyusutan({
-        id: penyusutanId,
-        tanggal: tanggalAkhirBulan,
-        nominal: d.nominal,
-        nama: d.namaAset,
-      });
-
-      groups.push(g);
-      totalNominal += d.nominal;
-    }
-
-    if (groups.length > 0) {
-      await postJurnal(tx, groups, akunByNama);
-    }
-
-    return {
-      success: true,
-      year,
-      month: clientMonth,
-      jurnal: groups.length * 2,
-      nominal: Math.round(totalNominal * 100) / 100,
-      postedCount: drafts.length,
-    };
-  });
-
-  return result;
+  return postPenyusutanBulananDenganDb(year, month, db);
 }

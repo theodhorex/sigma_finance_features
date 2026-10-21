@@ -16,7 +16,7 @@ Daftar optimasi ada di komentar kepala schema.
 | Kategori di rule & jurnal | string bebas | FK ke `KategoriTujuan` |
 | `JurnalNeraca` | FK hanya ke pemasukan/pengeluaran, tanpa pengelompokan | `grupId` + FK ke semua sumber (cascade) |
 | Upload ganda | tidak dicegah | `fingerprint` unik |
-| Penyusutan | tidak ada tabel | `PenyusutanAset` |
+| Penyusutan | tidak ada tabel | `PenyusutanAset` (diposting idempoten dari bulan pembelian aset lengkap paling awal sampai bulan berjalan `Asia/Jakarta` maksimal umur ekonomis saat simpan unggahan Aset, edit atribut susut aset, atau `POST /api/depresiasi/otomatis`) |
 | `UploadBatch` | hanya `totalRows` | + `successRows`, `failedRows`, `errorDetails` |
 | `AsetHistory.changes` | `TEXT` | `JSON` |
 | Kolom baru | - | `noReferensi`, `noSeri`, `supplier`, `bungaPersen`, `nominalTujuan`, `Aset.pengeluaranId` |

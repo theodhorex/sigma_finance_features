@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
     if (siap.rows.length === 0 && siap.errors.length === 0 && siap.diperbarui === 0 && siap.tanpaPerubahan > 0) {
       return NextResponse.json({ mode: "save", saved: false, message: `Semua baris ${type === "ASET" ? "Aset" : "Liabilitas"} sudah ada; tidak ada yang berubah.`, ...ringkas });
     }
-    const hasil = await simpanUpload(prisma, file.name, siap, akunByNama);
+    const hasil = await simpanUpload(prisma, file.name, siap, akunByNama, ctx.sekarang);
     return NextResponse.json({ mode: "save", ...hasil, errors: ringkas.errors, duplicates: ringkas.duplicates, peringatan: ringkas.peringatan }, { status: hasil.status === "PROCESSED" ? 201 : 422 });
   } catch (e) {
     console.error("[POST /api/upload]", e);

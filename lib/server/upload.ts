@@ -6,6 +6,7 @@ import { kategorikan } from "./categorize";
 import { endOfMonth, isoDate } from "./dates";
 import { asetLainYangDimaksud, cariAset, cariMirip, hargaBeda, rencanaPembaruan, type AsetAda, type PembaruanAset } from "./aset-acuan";
 import { jadwalPenyusutan } from "./depresiasi";
+import { postPenyusutanSampaiBulanIni } from "./penyusutan-otomatis";
 import { assignFingerprints, kunciAcuanLiabilitas } from "./fingerprint";
 import {
   AKUN, jurnalLiabilitas, jurnalPenyusutan, jurnalPerolehanAset, jurnalTransaksiKas, jurnalTransfer, JurnalError, postJurnal, type JurnalGroup,
@@ -252,10 +253,17 @@ export interface HasilSimpan {
   diperbarui: number;
   tanpaPerubahan: number;
   peringatan: PeringatanUpload[];
+  penyusutanOtomatis?: { bulanDiposting: number; galat?: string };
 }
 
 /** Simpan hasil siapkanUpload: UploadBatch + baris + jurnal dalam SATU transaksi. */
-export async function simpanUpload(db: PrismaClient, filename: string, h: HasilSiap, akunByNama: Map<string, AkunRef>): Promise<HasilSimpan> {
+export async function simpanUpload(
+  db: PrismaClient,
+  filename: string,
+  h: HasilSiap,
+  akunByNama: Map<string, AkunRef>,
+  hari?: Date
+): Promise<HasilSimpan> {
   const batchId = randomUUID();
   const aman = filename.replace(/[^a-zA-Z0-9._\-\s]/g, "_").slice(0, 191);
   const errorDetails = [...h.errors, ...h.duplikat.map((d) => ({ ...d, pesan: `Dilewati: ${d.pesan}` }))].slice(0, 500);
@@ -306,5 +314,32 @@ export async function simpanUpload(db: PrismaClient, filename: string, h: HasilS
     });
     throw e;
   }
-  return { batchId, status: "PROCESSED", totalRows: h.totalRows, successRows: h.rows.length, failedRows: gagal, duplicateRows: h.duplikat.length, categorizedRows: h.dikategorikan, asetDidaftarkan: h.asetDidaftarkan, jurnalRows, diperbarui: h.diperbarui, tanpaPerubahan: h.tanpaPerubahan, peringatan: h.peringatan };
+
+  let penyusutanOtomatis: { bulanDiposting: number; galat?: string } | undefined;
+  if (h.type === "ASET" && (h.rows.length > 0 || h.pembaruanAset.length > 0)) {
+    try {
+      const resSusut = await postPenyusutanSampaiBulanIni(db, hari);
+      penyusutanOtomatis = { bulanDiposting: resSusut.bulanDiposting };
+    } catch (err) {
+      const galat = err instanceof Error ? err.message : "Gagal memposting penyusutan otomatis.";
+      console.error("[simpanUpload] Penyusutan otomatis gagal:", err);
+      penyusutanOtomatis = { bulanDiposting: 0, galat };
+    }
+  }
+
+  return {
+    batchId,
+    status: "PROCESSED",
+    totalRows: h.totalRows,
+    successRows: h.rows.length,
+    failedRows: gagal,
+    duplicateRows: h.duplikat.length,
+    categorizedRows: h.dikategorikan,
+    asetDidaftarkan: h.asetDidaftarkan,
+    jurnalRows,
+    diperbarui: h.diperbarui,
+    tanpaPerubahan: h.tanpaPerubahan,
+    peringatan: h.peringatan,
+    ...(penyusutanOtomatis ? { penyusutanOtomatis } : {}),
+  };
 }

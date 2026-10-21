@@ -45,6 +45,7 @@ pnpm db:verify              # check row counts and journal balance
 |---|---|
 | `DATABASE_URL` | MySQL connection URL, e.g. `mysql://user:password@localhost:3306/finance` |
 | `USD_IDR_RATE` | (optional) USD to IDR exchange rate. The rate is locked at a fixed 15,500 and no public API is called; set this variable only to override it |
+| `CRON_SECRET` | (optional) Shared secret required in the `x-cron-secret` header when calling `POST /api/depresiasi/otomatis` from an external scheduler |
 
 ### Commands
 
@@ -89,16 +90,30 @@ Note: `pnpm build` needs a reachable database, because some routes are prerender
 - `POST /api/upload` (`mode=preview|save`)
 - `GET /api/reports/export` (Profit & Loss or Balance Sheet as CSV)
 - `GET /api/pemasukan`, `/api/pengeluaran`, `/api/pindah-akun` (+ `/export`), `/api/liabilitas` (+ `/export`, `POST /[id]/bayar`)
-- `GET /api/aset`, `/api/aset/[id]` (GET/PATCH), `/api/aset/[id]/history`, `/api/aset/kas-berjalan`, `/api/aset/export`, `POST /api/depresiasi/post`
+- `GET /api/aset`, `/api/aset/[id]` (GET/PATCH), `/api/aset/[id]/history`, `/api/aset/kas-berjalan`, `/api/aset/export`, `POST /api/depresiasi/post`, `POST /api/depresiasi/otomatis`
 - `GET /api/neraca/[pilar]`, `/api/neraca/kategori` (POST), `/api/neraca/kategori/[id]` (GET/PATCH/DELETE), `/api/neraca/kategori/[id]/transaksi`
 - `/api/rules-kategori` (GET/POST/PUT/PATCH/DELETE)
 - All parameters are validated (400 for invalid input).
 
 **Accounting**
 - Every transaction posts paired journal entries (primary + secondary) that balance; the Balance Sheet always satisfies Assets = Liabilities + Equity.
-- Keyword rule-based auto-categorization.
-- Straight-line monthly asset depreciation.
+- Keyword rule-based auto-categorization (5 built-in balance-sheet rules at priority 100 + 43 legacy office categorization rules at priority 4–9 seeded idempotently).
+- Straight-line monthly asset depreciation, posted automatically from the earliest complete asset's purchase month up to the current month (`Asia/Jakarta`, capped at economic life).
 - Duplicate uploads are prevented with a `fingerprint`.
+
+### Penyusutan Otomatis (Automatic Monthly Depreciation)
+
+Penyusutan bulanan (`PenyusutanAset` + `JurnalNeraca` seimbang) diposting secara idempoten dari bulan pembelian aset lengkap paling awal sampai bulan berjalan (`Asia/Jakarta`, dibatasi umur ekonomis terakhir):
+
+1. **Otomatis saat unggah Aset (`POST /api/upload`, `mode=save`, `type=ASET`)** bila ada aset baru atau diperbarui (respons menyertakan `penyusutanOtomatis: { bulanDiposting, galat? }`).
+2. **Otomatis saat edit Aset (`PATCH /api/aset/[id]`)** bila `umurEkonomisThn`, `nilaiResidu`, `tahunPembelian`, atau `hargaBeli` berubah.
+3. **Penjadwal luar (cron)** melalui `POST /api/depresiasi/otomatis` dengan header `x-cron-secret` yang cocok dengan variabel lingkungan `CRON_SECRET`.
+
+Contoh entri `crontab` (berjalan setiap tanggal 1 pukul 00:05 WIB):
+
+```cron
+5 0 1 * * curl -fsS -X POST http://localhost:3000/api/depresiasi/otomatis -H "x-cron-secret: $CRON_SECRET"
+```
 
 ## What's new in v2 compared with the old version
 
