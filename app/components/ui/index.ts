@@ -13,3 +13,5 @@ export * from "./SegmentedControl";
 export * from "./SelectField";
 export * from "./SummaryCardGrid";
 export * from "./SummaryCard";
+export * from "./RouteTabs";
+export * from "./PathRouteTabs";
