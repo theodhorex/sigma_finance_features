@@ -62,6 +62,13 @@ export async function POST(request: NextRequest) {
         const rows = await prisma.aset.findMany({ where: { kode: { in: kode } }, select: { kode: true } });
         return new Set(rows.map((r) => r.kode as string));
       },
+      asetAda: async ({ kode, nama }) => {
+        const rows = await prisma.aset.findMany({
+          where: { OR: [{ kode: { in: kode } }, { namaAset: { in: nama } }, { pengeluaranId: { not: null } }] },
+          select: { id: true, namaAset: true, kode: true, noSeri: true, spesifikasi: true, lokasi: true, supplier: true, keterangan: true, imageUrl: true, hargaBeli: true, tahunPembelian: true, umurEkonomisThn: true, nilaiResidu: true, pengeluaranId: true },
+        });
+        return rows.map(({ pengeluaranId, hargaBeli, nilaiResidu, ...r }) => ({ ...r, hargaBeli: Number(hargaBeli), nilaiResidu: nilaiResidu === null ? null : Number(nilaiResidu), dariPengeluaran: pengeluaranId !== null }));
+      },
     };
 
     const siap = await siapkanUpload(type, buffer, ctx);
@@ -79,7 +86,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ mode: "save", saved: false, message: "Semua baris sudah pernah diunggah; tidak ada yang disimpan.", ...ringkas });
     }
     if (siap.rows.length === 0 && siap.errors.length === 0 && siap.diperbarui === 0 && siap.tanpaPerubahan > 0) {
-      return NextResponse.json({ mode: "save", saved: false, message: "Semua baris Liabilitas sudah ada; tidak ada yang berubah.", ...ringkas });
+      return NextResponse.json({ mode: "save", saved: false, message: `Semua baris ${type === "ASET" ? "Aset" : "Liabilitas"} sudah ada; tidak ada yang berubah.`, ...ringkas });
     }
     const hasil = await simpanUpload(prisma, file.name, siap, akunByNama);
     return NextResponse.json({ mode: "save", ...hasil, errors: ringkas.errors, duplicates: ringkas.duplicates, peringatan: ringkas.peringatan }, { status: hasil.status === "PROCESSED" ? 201 : 422 });

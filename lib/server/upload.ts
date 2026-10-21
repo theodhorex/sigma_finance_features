@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import { kategorikan } from "./categorize";
 import { endOfMonth, isoDate } from "./dates";
+import { asetLainYangDimaksud, cariAset, cariMirip, hargaBeda, rencanaPembaruan, type AsetAda, type PembaruanAset } from "./aset-acuan";
 import { jadwalPenyusutan } from "./depresiasi";
 import { assignFingerprints, kunciAcuanLiabilitas } from "./fingerprint";
 import {
@@ -28,6 +29,8 @@ export interface KonteksUpload {
   fingerprintAda: (type: TipeUpload, fps: string[]) => Promise<Set<string>>;
   /** Kode aset (dari daftar) yang sudah dipakai di database. */
   kodeAsetAda: (kode: string[]) => Promise<Set<string>>;
+  /** Aset yang sudah ada (kode ada di daftar, atau nama sama, atau hasil pengeluaran); kosong bila tidak disuntik. */
+  asetAda?: (q: { kode: string[]; nama: string[] }) => Promise<AsetAda[]>;
   /** Liabilitas yang sudah ada di database menurut kunciAcuan (kosong bila tidak disuntik). */
   liabilitasAda?: (kunci: string[]) => Promise<Map<string, LiabilitasAda>>;
 }
@@ -68,10 +71,11 @@ export interface HasilSiap {
   duplikat: BarisGalat[];
   dikategorikan: number; // baris yang kategori/lini bisnisnya diisi otomatis dari rule
   asetDidaftarkan: number;
-  diperbarui: number; // baris Liabilitas sudah ada, data bukan uangnya berubah
-  tanpaPerubahan: number; // baris Liabilitas sudah ada, tidak ada perubahan
+  diperbarui: number; // baris Liabilitas/Aset sudah ada, data bukan uangnya berubah
+  tanpaPerubahan: number; // baris Liabilitas/Aset sudah ada, tidak ada perubahan
   peringatan: PeringatanUpload[];
   pembaruanLiabilitas: PembaruanLiabilitas[];
+  pembaruanAset: PembaruanAset[];
 }
 
 const lewat = (e: unknown, errors: BarisGalat[], baris: number) => {
@@ -80,7 +84,7 @@ const lewat = (e: unknown, errors: BarisGalat[], baris: number) => {
 };
 
 export async function siapkanUpload(type: TipeUpload, buffer: Buffer, ctx: KonteksUpload): Promise<HasilSiap> {
-  const out: HasilSiap = { type, totalRows: 0, rows: [], errors: [], duplikat: [], dikategorikan: 0, asetDidaftarkan: 0, diperbarui: 0, tanpaPerubahan: 0, peringatan: [], pembaruanLiabilitas: [] };
+  const out: HasilSiap = { type, totalRows: 0, rows: [], errors: [], duplikat: [], dikategorikan: 0, asetDidaftarkan: 0, diperbarui: 0, tanpaPerubahan: 0, peringatan: [], pembaruanLiabilitas: [], pembaruanAset: [] };
   const rulesTipe = ctx.rules.filter((r) => r.type === type);
 
   if (type === "PEMASUKAN") {
@@ -190,12 +194,36 @@ export async function siapkanUpload(type: TipeUpload, buffer: Buffer, ctx: Konte
     out.errors.push(...p.errors);
     out.totalRows = p.rows.length + p.errors.length;
     const kodeFile = new Set<string>();
-    const kodeDb = await ctx.kodeAsetAda(p.rows.map((r) => r.data.kode).filter((k): k is string => k !== null));
-    for (const { excelRow, data: d } of p.rows) {
+    const kodes = p.rows.map((r) => r.data.kode).filter((k): k is string => k !== null);
+    const kodeDb = await ctx.kodeAsetAda(kodes);
+    const ada = (await ctx.asetAda?.({ kode: kodes, nama: p.rows.map((r) => r.data.namaAset) })) ?? [];
+    const cocok = p.rows.map(({ data: d }) => cariAset(d, ada));
+    const terpakai = new Set(cocok.flatMap((a) => (a ? [a.id] : [])));
+    const sudah = new Set<string>();
+    const peringatan = (baris: number, pesan: string) => { if (out.peringatan.length < MAX_PERINGATAN) out.peringatan.push({ baris, pesan }); };
+    p.rows.forEach(({ excelRow, data: d }, i) => {
+      const lama = cocok[i];
+      if (lama) {
+        // File Aset hanya acuan: uang tidak diubah, tidak ada jurnal baru.
+        if (sudah.has(lama.id)) { out.errors.push({ baris: excelRow, pesan: `Baris ini cocok dengan aset "${lama.namaAset}" yang sudah dicocokkan baris lain di file.` }); return; }
+        if (d.kode !== null && d.kode !== lama.kode && (kodeDb.has(d.kode) || kodeFile.has(d.kode))) {
+          out.errors.push({ baris: excelRow, pesan: `Kode aset "${d.kode}" sudah dipakai aset lain (kode harus unik).` }); return;
+        }
+        const lain = asetLainYangDimaksud(d, lama, ada);
+        if (lain) { out.errors.push({ baris: excelRow, pesan: `Kode aset "${d.kode}" sudah dipakai aset "${lama.namaAset}", sedangkan nama dan tanggal cocok dengan aset "${lain.namaAset}" (kode harus unik).` }); return; }
+        sudah.add(lama.id);
+        if (d.kode !== null) kodeFile.add(d.kode);
+        if (hargaBeda(d, lama)) peringatan(excelRow, `${d.namaAset}: Harga beli di file ${rp(d.hargaBeli)}, di sistem ${rp(lama.hargaBeli)} (tidak diubah)`);
+        const { data, changes } = rencanaPembaruan(d, lama);
+        if (Object.keys(data).length > 0) { out.diperbarui++; out.pembaruanAset.push({ id: lama.id, data, changes }); } else out.tanpaPerubahan++;
+        return;
+      }
       if (d.kode !== null) {
-        if (kodeDb.has(d.kode) || kodeFile.has(d.kode)) { out.errors.push({ baris: excelRow, pesan: `Kode aset "${d.kode}" sudah dipakai (kode harus unik).` }); continue; }
+        if (kodeDb.has(d.kode) || kodeFile.has(d.kode)) { out.errors.push({ baris: excelRow, pesan: `Kode aset "${d.kode}" sudah dipakai (kode harus unik).` }); return; }
         kodeFile.add(d.kode);
       }
+      const mirip = cariMirip(d, ada, terpakai);
+      if (mirip) peringatan(excelRow, `${d.namaAset}: Mirip dengan aset ${mirip.namaAset} yang sudah ada; periksa agar tidak ganda`);
       const id = randomUUID();
       const tanggal = d.tahunPembelian ?? new Date(Date.UTC(ctx.sekarang.getUTCFullYear(), ctx.sekarang.getUTCMonth(), ctx.sekarang.getUTCDate()));
       try {
@@ -205,7 +233,7 @@ export async function siapkanUpload(type: TipeUpload, buffer: Buffer, ctx: Konte
         for (const s of penyusutan) groups.push(jurnalPenyusutan({ id: s.id, tanggal: endOfMonth(s.tahun, s.bulan), nominal: s.nominal, nama: d.namaAset }));
         out.rows.push({ excelRow, id, groups, penyusutan, data: { ...d, id } });
       } catch (e) { lewat(e, out.errors, excelRow); }
-    }
+    });
   }
   out.errors.sort((a, b) => a.baris - b.baris);
   return out;
@@ -234,7 +262,7 @@ export async function simpanUpload(db: PrismaClient, filename: string, h: HasilS
   const gagal = h.errors.length;
 
   const lain = { diperbarui: 0, tanpaPerubahan: h.tanpaPerubahan, peringatan: h.peringatan };
-  if (h.rows.length === 0 && h.pembaruanLiabilitas.length === 0) {
+  if (h.rows.length === 0 && h.pembaruanLiabilitas.length === 0 && h.pembaruanAset.length === 0) {
     await db.uploadBatch.create({
       data: { id: batchId, filename: aman, type: h.type, status: "FAILED", totalRows: h.totalRows, successRows: 0, failedRows: gagal, errorDetails: errorDetails as never },
     });
@@ -259,6 +287,10 @@ export async function simpanUpload(db: PrismaClient, filename: string, h: HasilS
         }
       }
       for (const u of h.pembaruanLiabilitas) await tx.liabilitas.update({ where: { id: u.id }, data: u.data });
+      for (const u of h.pembaruanAset) {
+        await tx.aset.update({ where: { id: u.id }, data: u.data });
+        await tx.asetHistory.create({ data: { asetId: u.id, action: "UPDATE", changes: u.changes as never, catatan: `Diperbarui dari unggahan ${aman}` } });
+      }
       const asetBaru = h.rows.flatMap((r) => (r.aset ? [{ ...r.aset, uploadBatchId: batchId }] : []));
       for (const c of chunks(asetBaru)) await tx.aset.createMany({ data: c as never });
       const susut = h.rows.flatMap((r) => r.penyusutan);
