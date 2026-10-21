@@ -231,7 +231,7 @@ export default function KasBerjalanFilters({
                 {tab.label}
               </span>
               <span
-                className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                className={`rounded-md px-1.5 py-0.2 text-[10px] ${
                   isActive
                     ? "bg-black/20 text-pill-fg dark:bg-white/20"
                     : "bg-surface text-muted"

@@ -204,7 +204,7 @@ export default function UploadWizard() {
       <ol className="flex flex-wrap gap-2 text-[13px]" aria-label="Langkah">
         {STEPS.map((s, i) => (
           <li key={s} aria-current={step === i + 1 ? "step" : undefined}
-            className={`rounded-full px-3 py-1 font-semibold ${step === i + 1 ? "bg-pill text-pill-fg" : step > i + 1 ? "border border-ok/40 text-ok" : "border border-line text-muted"}`}>
+            className={`rounded-[var(--radius-ctl)] px-3 py-1 font-semibold ${step === i + 1 ? "bg-pill text-pill-fg" : step > i + 1 ? "border border-ok/40 text-ok" : "border border-line text-muted"}`}>
             {i + 1}. {s}
           </li>
         ))}

@@ -160,7 +160,7 @@ export default function AsetFilters({
                 type="button"
                 onClick={() => applyFilter({ status: tab.key })}
                 aria-pressed={active}
-                className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-2 rounded-[var(--radius-ctl)] px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   active
                     ? "bg-pill text-pill-fg shadow-xs"
                     : "bg-surface-2 text-muted hover:text-fg hover:bg-surface-2/80"
@@ -168,7 +168,7 @@ export default function AsetFilters({
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  className={`text-[10px] px-1.5 py-0.2 rounded-md ${
                     active ? "bg-black/20 text-pill-fg" : "bg-surface text-muted"
                   }`}
                 >

@@ -80,7 +80,7 @@ export default function ReportPanel({ data, entity, tabHref }: { data: Dashboard
             ))}
           </ul>
         </nav>
-        <span className="rounded-full border border-line px-3 py-1 text-[13px] text-muted">
+        <span className="rounded-[var(--radius-ctl)] border border-line px-3 py-1 text-[13px] text-muted">
           Digenerate: {formatDateTime(data.generatedAt)}
         </span>
         <div className="flex flex-wrap gap-2 lg:ml-auto">

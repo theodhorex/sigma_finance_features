@@ -165,13 +165,13 @@ body {
     border-color: color-mix(in srgb, var(--fg) 35%, var(--border));
   }
 
-  /* Kontrol segmen / tab berbentuk pil */
+  /* Kontrol segmen / tab berbentuk kotak bersudut. Radius bersarang: luar = item (--radius-ctl 10px) + padding (4px) = --radius-card 14px */
   .seg {
     display: inline-flex;
     max-width: 100%;
     gap: 0.25rem;
     overflow-x: auto;
-    border-radius: 999px;
+    border-radius: var(--radius-card);
     background: var(--surface-2);
     padding: 0.25rem;
   }
@@ -179,7 +179,7 @@ body {
     display: block;
     min-height: 2rem;
     white-space: nowrap;
-    border-radius: 999px;
+    border-radius: var(--radius-ctl);
     padding: 0.25rem 1rem;
     font-size: 0.875rem;
     font-weight: 500;
