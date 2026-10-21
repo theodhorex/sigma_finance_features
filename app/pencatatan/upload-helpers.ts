@@ -37,3 +37,41 @@ export function buildTemplateCsv(type: TipeUpload): string {
   if (!t) throw new Error("Tipe tidak dikenal.");
   return "﻿" + t.kolom.map(csvCell).join(",") + "\r\n";
 }
+
+/** Baris galat/peringatan dari /api/upload. */
+export interface BarisPesan { baris: number; pesan: string }
+
+/** Ringkasan tambahan untuk file acuan (Aset/Liabilitas); field bisa tidak ada pada respons lama. */
+export interface RingkasanAcuan {
+  diperbarui: number; tanpaPerubahan: number; asetDidaftarkan: number; peringatan: BarisPesan[];
+}
+
+export const ACUAN_HINT =
+  "File ini dipakai sebagai acuan. Baris yang sudah ada tidak dihitung ulang; hanya data non-uang yang diperbarui. Penambahan aset atau hutang yang sebenarnya dicatat lewat file Pemasukan dan Pengeluaran.";
+
+export function isAcuanType(type: TipeUpload): boolean {
+  return type === "ASET" || type === "LIABILITAS";
+}
+
+function isBarisPesanList(v: unknown): v is BarisPesan[] {
+  return Array.isArray(v) && v.every((x) => x && typeof x === "object" && typeof (x as BarisPesan).baris === "number" && typeof (x as BarisPesan).pesan === "string");
+}
+
+/** Normalisasi respons: field baru yang tidak ada/tidak valid dianggap 0 atau daftar kosong. */
+export function normalizeAcuan(body: Record<string, unknown>): RingkasanAcuan {
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  return {
+    diperbarui: n(body.diperbarui), tanpaPerubahan: n(body.tanpaPerubahan), asetDidaftarkan: n(body.asetDidaftarkan),
+    peringatan: isBarisPesanList(body.peringatan) ? body.peringatan : [],
+  };
+}
+
+/** Kartu angka: "Baru" selalu tampil, lainnya disembunyikan bila 0. */
+export function acuanCards(baru: number, a: RingkasanAcuan): { label: string; value: number; tone: "ok" | "info" | "" }[] {
+  return [
+    { label: "Baru", value: baru, tone: "ok" as const },
+    { label: "Diperbarui", value: a.diperbarui, tone: "info" as const },
+    { label: "Tanpa perubahan", value: a.tanpaPerubahan, tone: "" as const },
+    { label: "Terdaftar sebagai aset", value: a.asetDidaftarkan, tone: "info" as const },
+  ].filter((c, i) => i === 0 || c.value > 0);
+}

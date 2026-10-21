@@ -6,18 +6,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Download, Upload } from "./icons";
 import {
-  UPLOAD_TYPES, buildTemplateCsv, validateFile, type TipeUpload,
+  ACUAN_HINT, UPLOAD_TYPES, acuanCards, buildTemplateCsv, isAcuanType, normalizeAcuan, validateFile,
+  type RingkasanAcuan, type TipeUpload,
 } from "@/app/pencatatan/upload-helpers";
 
 interface Galat { baris: number; pesan: string }
 interface Preview {
   type: TipeUpload; totalRows: number; validRows: number; failedRows: number; duplicateRows: number; categorizedRows: number;
   errors: Galat[]; duplicates: Galat[]; sample: Record<string, unknown>[]; jurnalGrup: number;
+  acuan: RingkasanAcuan;
 }
 interface Hasil {
   ok: boolean; saved: boolean; message: string;
   successRows: number; failedRows: number; duplicateRows: number; totalRows: number;
   errors: Galat[]; duplicates: Galat[];
+  acuan: RingkasanAcuan;
 }
 
 const STEPS = ["Pilih file", "Pratinjau", "Hasil"];
@@ -60,12 +63,41 @@ function sel(v: unknown): string {
   return s.length > 80 ? `${s.slice(0, 80)}…` : s;
 }
 
+const TONE = { ok: "text-ok", info: "text-info", "": "" } as const; // kelas literal agar terdeteksi Tailwind
+
 function Stat({ label, value, cls = "" }: { label: string; value: number; cls?: string }) {
   return (
     <div className="rounded-xl border border-line bg-surface-2/60 px-4 py-3">
       <dt className="text-[13px] text-muted">{label}</dt>
       <dd className={`mt-1 text-2xl leading-8 font-bold tabular-nums ${cls}`}>{value.toLocaleString("id-ID")}</dd>
     </div>
+  );
+}
+
+/** Kotak peringatan (warna peringatan, bukan galat); dilipat bila lebih dari 5 baris. */
+function PeringatanBox({ items }: { items: Galat[] }) {
+  if (items.length === 0) return null;
+  const body = (
+    <ul className="mt-2 max-h-56 space-y-1.5 overflow-y-auto text-sm">
+      {items.map((e, i) => (
+        <li key={`${e.baris}-${i}`} className="break-words"><span className="font-semibold">Baris {e.baris}:</span> <span>{e.pesan}</span></li>
+      ))}
+    </ul>
+  );
+  return (
+    <section aria-label="Perlu diperiksa" className="mt-5 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2.5">
+      {items.length > 5 ? (
+        <details>
+          <summary className="cursor-pointer text-sm font-semibold text-warn">Perlu diperiksa ({items.length})</summary>
+          {body}
+        </details>
+      ) : (
+        <>
+          <h4 className="text-sm font-semibold text-warn">Perlu diperiksa ({items.length})</h4>
+          {body}
+        </>
+      )}
+    </section>
   );
 }
 
@@ -136,6 +168,7 @@ export default function UploadWizard() {
       type, totalRows: num(body.totalRows), validRows: num(body.validRows), failedRows: num(body.failedRows),
       duplicateRows: num(body.duplicateRows), categorizedRows: num(body.categorizedRows),
       errors: list(body.errors), duplicates: list(body.duplicates), jurnalGrup: num(body.jurnalGrup),
+      acuan: normalizeAcuan(body),
       sample: Array.isArray(body.sample) ? (body.sample.filter((r) => r && typeof r === "object") as Record<string, unknown>[]) : [],
     });
     setStep(2);
@@ -155,6 +188,7 @@ export default function UploadWizard() {
       successRows: num(body.successRows), failedRows: num(body.failedRows ?? preview.failedRows),
       duplicateRows: num(body.duplicateRows ?? preview.duplicateRows), totalRows: num(body.totalRows ?? preview.totalRows),
       errors: list(body.errors), duplicates: list(body.duplicates),
+      acuan: normalizeAcuan(body),
     });
     setStep(3);
     if (saved) notifyChartRefresh(); // segarkan grafik dashboard (tab lain) segera
@@ -191,10 +225,13 @@ export default function UploadWizard() {
           <div className="mt-4 max-w-sm">
             <label htmlFor="tipe" className="block text-sm font-medium">Tipe data</label>
             <select id="tipe" value={type} onChange={(e) => setType(e.target.value as TipeUpload)}
+              aria-describedby={isAcuanType(type) ? "acuan-hint" : undefined}
               className="field mt-1.5">
               {UPLOAD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </div>
+
+          {isAcuanType(type) && <p id="acuan-hint" className="mt-2 max-w-prose text-[13px] text-muted">{ACUAN_HINT}</p>}
 
           <div className="mt-4 rounded-xl border border-line bg-surface-2/60 p-4 text-sm">
             <p className="font-medium">Kolom yang diperlukan ({typeInfo.label}), pada baris pertama:</p>
@@ -240,6 +277,10 @@ export default function UploadWizard() {
             <Stat label="Duplikat" value={preview.duplicateRows} cls={preview.duplicateRows ? "text-warn" : ""} />
             <Stat label="Terkategori otomatis" value={preview.categorizedRows} cls="text-info" />
           </dl>
+          <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Ringkasan perubahan">
+            {acuanCards(preview.validRows, preview.acuan).map((c) => <Stat key={c.label} label={c.label} value={c.value} cls={TONE[c.tone]} />)}
+          </dl>
+          <PeringatanBox items={preview.acuan.peringatan} />
 
           <h4 className="mt-6 text-sm font-semibold">Contoh baris valid ({preview.sample.length} pertama)</h4>
           {preview.sample.length === 0 ? (
@@ -293,6 +334,10 @@ export default function UploadWizard() {
             <Stat label="Duplikat dilewati" value={hasil.duplicateRows} cls={hasil.duplicateRows ? "text-warn" : ""} />
             <Stat label="Total baris" value={hasil.totalRows} />
           </dl>
+          <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Ringkasan perubahan">
+            {acuanCards(hasil.successRows, hasil.acuan).map((c) => <Stat key={c.label} label={c.label} value={c.value} cls={TONE[c.tone]} />)}
+          </dl>
+          <PeringatanBox items={hasil.acuan.peringatan} />
           <IssueList title="Baris error" items={hasil.errors} cls="text-bad" />
           <IssueList title="Baris duplikat (dilewati)" items={hasil.duplicates} cls="text-warn" />
           <div className="mt-6 flex flex-wrap gap-3">
