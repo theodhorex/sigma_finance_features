@@ -43,3 +43,6 @@ next-env.d.ts
 # agy worker
 .agy/
 !.env.example
+
+# catatan status proyek (lokal saja)
+/docs/status/
