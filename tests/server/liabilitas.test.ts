@@ -238,3 +238,38 @@ describe("Liabilitas - bayarLiabilitas race condition protection", () => {
     expect(dbRow.terbayar).toBe(700);
   });
 });
+
+describe("Liabilitas - bayarLiabilitas akun hutang", () => {
+  const siapkan = (akunHutangAda: boolean) => {
+    const dibuat: Array<{ kategoriTujuanId: string; posisi: string }> = [];
+    const mencari: Array<{ nama?: string; kategoriNeraca?: string; OR?: unknown }> = [];
+    (prisma as unknown as { $transaction: unknown }).$transaction = vi.fn(async (cb: (tx: unknown) => Promise<unknown>) =>
+      cb({
+        $queryRaw: vi.fn(async () => [{ id: "l1", nama: "Hutang Pajak September", kategori: "Hutang Pajak", nominal: 1000, terbayar: 0, mataUang: "IDR", catatan: null }]),
+        liabilitas: { update: vi.fn(async () => ({ id: "l1", nama: "x", terbayar: 400, status: "SEBAGIAN", catatan: "" })) },
+        kategoriTujuan: {
+          findFirst: vi.fn(async ({ where }: { where: { nama?: string; kategoriNeraca?: string; OR?: unknown } }) => {
+            mencari.push(where);
+            if (where.nama === "Kas Berjalan") return { id: "kt-kas", nama: "Kas Berjalan" };
+            return akunHutangAda && where.nama === "Hutang Pajak" ? { id: "kt-pajak", nama: "Hutang Pajak" } : null;
+          }),
+        },
+        jurnalNeraca: { createMany: vi.fn(async ({ data }: { data: typeof dibuat }) => { dibuat.push(...data); return { count: data.length }; }) },
+      }),
+    );
+    return { dibuat, mencari };
+  };
+
+  it("mendebit akun hutang sesuai kategori, bukan akun hutang lain", async () => {
+    const { dibuat, mencari } = siapkan(true);
+    await bayarLiabilitas("l1", { bayarNominal: 400 });
+    expect(mencari.some((w) => w.OR !== undefined)).toBe(false);
+    expect(dibuat.find((d) => d.posisi === "DEBIT")?.kategoriTujuanId).toBe("kt-pajak");
+  });
+
+  it("membatalkan pembayaran bila akun neraca kategori tidak ada, tanpa jatuh ke akun lain", async () => {
+    const { dibuat } = siapkan(false);
+    await expect(bayarLiabilitas("l1", { bayarNominal: 400 })).rejects.toThrow("tidak ditemukan");
+    expect(dibuat).toHaveLength(0);
+  });
+});

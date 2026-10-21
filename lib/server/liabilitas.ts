@@ -411,20 +411,18 @@ export async function bayarLiabilitas(
 
     if (liabilitas.mataUang.toUpperCase() === "IDR") {
       const [ktHutang, ktKas] = await Promise.all([
+        // Akun hutang harus tepat sesuai kategori liabilitas; tidak boleh jatuh ke akun hutang lain.
         tx.kategoriTujuan.findFirst({
-          where: {
-            OR: [
-              { nama: liabilitas.kategori },
-              { kategoriNeraca: "LIABILITAS" },
-            ],
-          },
-          orderBy: { urutan: "asc" },
+          where: { nama: liabilitas.kategori, kategoriNeraca: "LIABILITAS" },
         }),
         tx.kategoriTujuan.findFirst({
           where: { nama: AKUN.KAS },
         }),
       ]);
 
+      if (!ktHutang) {
+        throw new LiabilitasError(`Akun neraca "${liabilitas.kategori}" tidak ditemukan, pembayaran dibatalkan.`, 422);
+      }
       if (ktHutang && ktKas) {
         const grupId = randomUUID();
         const desc = `[BAYAR_LIABILITAS] Bayar ${liabilitas.nama}`;
