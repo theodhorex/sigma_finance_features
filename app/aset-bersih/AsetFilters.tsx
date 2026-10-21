@@ -14,6 +14,7 @@ interface Props {
   q: string;
   counts: AsetMetaCounts;
   years: number[];
+  basePath?: string;
 }
 
 export default function AsetFilters({
@@ -22,6 +23,7 @@ export default function AsetFilters({
   q,
   counts,
   years,
+  basePath = "/aset/inventaris",
 }: Props) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -43,7 +45,7 @@ export default function AsetFilters({
 
     startTransition(() => {
       const qs = sp.toString();
-      router.push(`/aset-bersih${qs ? `?${qs}` : ""}`);
+      router.push(`${basePath}${qs ? `?${qs}` : ""}`);
     });
   }
 
@@ -67,10 +69,10 @@ export default function AsetFilters({
 
   return (
     <>
-      <section aria-label="Filter dan Operasi Aset" className="card p-4 space-y-4">
+      <section aria-label="Filter dan Operasi Aset" className="card p-3 space-y-2.5">
         {/* Baris 1: Filter Tahun, Search, Tombol Aksi */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 flex-1 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
             {/* Filter Tahun Pembelian */}
             <div className="relative">
               <select
@@ -81,7 +83,7 @@ export default function AsetFilters({
                   const val = e.target.value ? Number(e.target.value) : null;
                   applyFilter({ year: val });
                 }}
-                className="field h-9 py-1.5 text-xs font-medium cursor-pointer"
+                className="field h-8.5 py-1 text-xs font-medium cursor-pointer"
               >
                 <option value="">Semua Tahun Pembelian</option>
                 {years.map((y) => (
@@ -105,7 +107,7 @@ export default function AsetFilters({
                 year: year ? String(year) : undefined,
               }}
               listboxId="aset-suggest-list"
-              minWidth="min-w-[200px]"
+              minWidth="min-w-[190px]"
             />
 
             {/* Tombol Reset Filter */}
@@ -119,7 +121,7 @@ export default function AsetFilters({
                     q: "",
                   })
                 }
-                className="btn btn-ghost h-9 border-bad/30 text-xs text-bad hover:bg-bad/10 hover:text-bad"
+                className="btn btn-ghost h-8.5 border-bad/30 text-xs text-bad hover:bg-bad/10 hover:text-bad"
               >
                 <CloseIcon /> Reset Filter
               </button>
@@ -127,11 +129,11 @@ export default function AsetFilters({
           </div>
 
           {/* Action Buttons: Posting Penyusutan & Ekspor CSV */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setIsPostingOpen(true)}
-              className="btn btn-ghost h-9 text-xs border-btn/30 text-btn hover:bg-btn/10"
+              className="btn btn-ghost h-8.5 text-xs border-btn/30 text-btn hover:bg-btn/10"
               title="Posting penyusutan bulanan ke jurnal neraca"
             >
               <PostIcon className="size-3.5" />
@@ -141,7 +143,7 @@ export default function AsetFilters({
             <a
               href={exportUrl}
               download
-              className="btn btn-ghost h-9 text-xs border-ok/30 text-ok hover:bg-ok/10"
+              className="btn btn-ghost h-8.5 text-xs border-ok/30 text-ok hover:bg-ok/10"
               title="Unduh seluruh data aset aktif ke berkas CSV"
             >
               <DownloadIcon className="size-3.5" />
@@ -151,7 +153,7 @@ export default function AsetFilters({
         </div>
 
         {/* Baris 2: Segmented Status Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pt-1 border-t border-line">
+        <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-line">
           {statusTabs.map((tab) => {
             const active = (status || "ALL") === tab.key;
             return (
@@ -160,7 +162,7 @@ export default function AsetFilters({
                 type="button"
                 onClick={() => applyFilter({ status: tab.key })}
                 aria-pressed={active}
-                className={`inline-flex items-center gap-2 rounded-[var(--radius-ctl)] px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-ctl)] px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   active
                     ? "bg-pill text-pill-fg shadow-xs"
                     : "bg-surface-2 text-muted hover:text-fg hover:bg-surface-2/80"

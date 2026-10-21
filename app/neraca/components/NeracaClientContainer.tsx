@@ -17,6 +17,7 @@ interface NeracaClientContainerProps {
   month: number;
   year: number;
   initialShowInactive: boolean;
+  basePath?: string;
 }
 
 export default function NeracaClientContainer({
@@ -25,10 +26,12 @@ export default function NeracaClientContainer({
   month,
   year,
   initialShowInactive,
+  basePath,
 }: NeracaClientContainerProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const theme = useMemo(() => getPilarTheme(pilar), [pilar]);
+  const currentBasePath = basePath ?? `/neraca/${pilar}`;
 
   const [showInactive, setShowInactive] = useState(initialShowInactive);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -52,14 +55,14 @@ export default function NeracaClientContainer({
     const params = new URLSearchParams(searchParams.toString());
     params.set("month", String(newMonth));
     params.set("year", String(year));
-    router.push(`/neraca/${pilar}?${params.toString()}`);
+    router.push(`${currentBasePath}?${params.toString()}`);
   };
 
   const handleYearChange = (newYear: number) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("month", String(month));
     params.set("year", String(newYear));
-    router.push(`/neraca/${pilar}?${params.toString()}`);
+    router.push(`${currentBasePath}?${params.toString()}`);
   };
 
   const handleToggleInactive = (val: boolean) => {
@@ -70,7 +73,7 @@ export default function NeracaClientContainer({
     } else {
       params.delete("includeInactive");
     }
-    router.replace(`/neraca/${pilar}?${params.toString()}`, { scroll: false });
+    router.replace(`${currentBasePath}?${params.toString()}`, { scroll: false });
   };
 
   const allItems = initialData.items;

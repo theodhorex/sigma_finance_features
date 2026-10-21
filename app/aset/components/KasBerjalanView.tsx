@@ -5,6 +5,7 @@ import { describePeriod } from "@/app/components/periodHelpers";
 import ListSummaryCards from "@/app/components/list/ListSummaryCards";
 import ListPagination from "@/app/components/list/ListPagination";
 import ListTableWrap from "@/app/components/list/ListTableWrap";
+import SaldoKasAwalCard from "@/app/components/SaldoKasAwalCard";
 import KasBerjalanFilters from "./KasBerjalanFilters";
 
 interface Props {
@@ -55,7 +56,7 @@ export default function KasBerjalanView({ data, searchParams, basePath }: Props)
 
   return (
     <div className="space-y-6">
-      {/* ── Page Header dengan <h1> Kategori ─────────────────── */}
+      {/* ── Page Header dengan Keterangan Ringkas ─────────────── */}
       <header className="space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-muted">
@@ -71,15 +72,17 @@ export default function KasBerjalanView({ data, searchParams, basePath }: Props)
             Periode: {periodLabel}
           </span>
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-fg sm:text-3xl">
-          Kas Berjalan
-        </h1>
         <p className="text-xs text-muted">
           Buku kas berjalan aset lancar: penerimaan pemasukan, pengeluaran operasional, dan mutasi kas · Periode: {periodLabel}
         </p>
-        <p className="text-xs leading-relaxed text-muted">
-          Angka pada halaman ini dihitung langsung dari tabel sumber pemasukan, pengeluaran, dan pindah akun sesuai filter periode yang dipilih. Untuk mencocokkan saldo kas berjalan dengan laporan Neraca pada bulan dan tahun tertentu, pilih filter bulan dan tahun yang sama karena laporan Neraca menjumlahkan jurnal sampai akhir bulan terpilih.
-        </p>
+        <details className="text-xs text-muted cursor-pointer">
+          <summary className="font-medium text-fg hover:underline">
+            Penjelasan perhitungan
+          </summary>
+          <p className="mt-1 leading-relaxed">
+            Angka pada halaman ini dihitung langsung dari tabel sumber pemasukan, pengeluaran, dan pindah akun sesuai filter periode yang dipilih. Untuk mencocokkan saldo kas berjalan dengan laporan Neraca pada bulan dan tahun tertentu, pilih filter bulan dan tahun yang sama karena laporan Neraca menjumlahkan jurnal sampai akhir bulan terpilih.
+          </p>
+        </details>
       </header>
 
       {/* ── 4 Kartu Ringkasan ─────────────────────────────────── */}
@@ -88,6 +91,9 @@ export default function KasBerjalanView({ data, searchParams, basePath }: Props)
         ariaLabel="Ringkasan arus kas berjalan"
         gridCols="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
       />
+
+      {/* ── Saldo Kas Awal (dipindah dari halaman Inventaris) ───── */}
+      <SaldoKasAwalCard />
 
       {/* ── Filter Bar, Pills Tipe & Pencarian ───────────────── */}
       <KasBerjalanFilters
