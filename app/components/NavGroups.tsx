@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { NavigationResponse } from "@/lib/types/dashboard";
 import { Chevron } from "./icons";
 
 export default function NavGroups({ groups }: { groups: NavigationResponse["groups"] }) {
   const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const pathname = usePathname();
   return (
     <div className="space-y-1">
       {groups.map((g) => {
@@ -26,6 +28,17 @@ export default function NavGroups({ groups }: { groups: NavigationResponse["grou
             </button>
             {isOpen && (
               <ul id={panelId} className="mb-2 ml-6 border-l border-line pl-2">
+                <li>
+                  <Link
+                    href={`/neraca/${g.key}`}
+                    aria-current={pathname === `/neraca/${g.key}` ? "page" : undefined}
+                    className={`block truncate rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors hover:bg-surface-2 hover:text-fg ${
+                      pathname === `/neraca/${g.key}` ? "bg-surface-2 text-fg" : "text-muted"
+                    }`}
+                  >
+                    Kelola Kategori
+                  </Link>
+                </li>
                 {g.items.map((i) => (
                   <li key={i.href + i.label}>
                     <Link

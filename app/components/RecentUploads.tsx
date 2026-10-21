@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { RecentUpload } from "@/lib/types/dashboard";
 import { formatDateTime } from "@/lib/format";
 import { Upload } from "./icons";
@@ -15,10 +16,9 @@ export default function RecentUploads({ items }: { items: RecentUpload[] }) {
     <section aria-labelledby="riwayat" className="card">
       <div className="card-head">
         <h2 id="riwayat" className="card-title">Riwayat Upload Terakhir</h2>
-        {/* TODO: hubungkan ke halaman/aksi upload */}
-        <button type="button" className="btn btn-primary">
+        <Link href="/pencatatan" className="btn btn-primary">
           <Upload className="size-4" /> Upload Baru
-        </button>
+        </Link>
       </div>
       {items.length === 0 ? (
         <p role="status" className="card-body text-sm text-muted">Belum ada upload.</p>

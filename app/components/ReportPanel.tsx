@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { DashboardResponse, Entity, ReportLine } from "@/lib/types/dashboard";
 import { formatDateTime, formatRupiah } from "@/lib/format";
 import { Download } from "./icons";
+import { balanceStatus, buildExportHref } from "./reportHelpers";
 
 const TABS: { key: Entity; label: string }[] = [
   { key: "all", label: "Semua" },
@@ -44,6 +45,19 @@ function Total({ label, value, tone }: { label: string; value: number; tone: str
   );
 }
 
+function BalanceBadge({ assets, liabilities, equity }: { assets: number; liabilities: number; equity: number }) {
+  const { balanced, difference } = balanceStatus(assets, liabilities, equity);
+  return (
+    <p
+      role="status"
+      className={`badge mt-3 max-w-full rounded-lg! whitespace-normal! ${balanced ? "bg-ok/15 text-ok" : "bg-bad/15 text-bad"}`}
+    >
+      <span aria-hidden="true">{balanced ? "✓" : "!"}</span>{" "}
+      {balanced ? "Neraca Seimbang (Aset = Liabilitas + Ekuitas)" : `Tidak seimbang, selisih ${formatRupiah(difference)}`}
+    </p>
+  );
+}
+
 export default function ReportPanel({ data, entity, tabHref }: { data: DashboardResponse; entity: Entity; tabHref: (e: Entity) => string }) {
   const { profitLoss: pl, balanceSheet: bs } = data;
   const btn = "btn btn-ghost";
@@ -70,9 +84,22 @@ export default function ReportPanel({ data, entity, tabHref }: { data: Dashboard
           Digenerate: {formatDateTime(data.generatedAt)}
         </span>
         <div className="flex flex-wrap gap-2 lg:ml-auto">
-          {/* TODO: hubungkan ke ekspor CSV saat backend tersedia */}
-          <button type="button" className={btn}><Download className="size-4" /> Ekspor Laba Rugi (CSV)</button>
-          <button type="button" className={btn}><Download className="size-4" /> Ekspor Neraca (CSV)</button>
+          <a
+            href={buildExportHref("laba-rugi", data.period, entity)}
+            download
+            aria-label={`Unduh laporan laba rugi ${data.period.label} sebagai berkas CSV`}
+            className={btn}
+          >
+            <Download className="size-4" /> Ekspor Laba Rugi (CSV)
+          </a>
+          <a
+            href={buildExportHref("neraca", data.period, entity)}
+            download
+            aria-label={`Unduh laporan neraca ${data.period.label} sebagai berkas CSV`}
+            className={btn}
+          >
+            <Download className="size-4" /> Ekspor Neraca (CSV)
+          </a>
         </div>
       </div>
 
@@ -97,6 +124,7 @@ export default function ReportPanel({ data, entity, tabHref }: { data: Dashboard
           <div className="mt-4">
             <Total label="Liabilitas + Ekuitas" value={bs.liabilitiesPlusEquity} tone="text-fg" />
           </div>
+          <BalanceBadge assets={bs.totalAssets} liabilities={bs.totalLiabilities} equity={bs.totalEquity} />
         </div>
       </div>
     </section>
