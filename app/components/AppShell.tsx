@@ -83,7 +83,14 @@ export default function AppShell({ nav, children }: { nav: ReactNode; children: 
             <Close />
           </button>
         </div>
-        <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Menu">
+        <nav
+          className="flex-1 overflow-y-auto px-3 pb-4"
+          aria-label="Menu"
+          // Tautan mana pun di dalam menu (termasuk grup Neraca) menutup drawer di layar kecil.
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest("a")) setOpen(false);
+          }}
+        >
           <ul className="space-y-1">
             {MENU.map((m) => {
               const active = pathname === m.href;

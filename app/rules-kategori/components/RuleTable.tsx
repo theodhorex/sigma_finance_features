@@ -56,7 +56,7 @@ export default function RuleTable({
 }: RuleTableProps) {
   return (
     <div className="card">
-      <div className="card-head gap-4">
+      <div className="card-head flex-wrap gap-4">
         <div>
           <h2 className="card-title text-sm">Daftar Aturan Kategorisasi</h2>
           <p className="card-sub text-xs">
@@ -64,7 +64,7 @@ export default function RuleTable({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
           {/* Seg tabs */}
           <div className="seg" role="tablist" aria-label="Filter tipe transaksi">
             {TABS.map((tab) => (
