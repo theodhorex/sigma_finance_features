@@ -1,6 +1,7 @@
 import React from "react";
 import { formatDate, formatRupiah } from "@/lib/format";
 import type { KasBerjalanResult } from "@/lib/types/aset";
+import { describePeriod } from "@/app/components/periodHelpers";
 import ListSummaryCards from "@/app/components/list/ListSummaryCards";
 import ListPagination from "@/app/components/list/ListPagination";
 import ListTableWrap from "@/app/components/list/ListTableWrap";
@@ -50,6 +51,7 @@ export default function KasBerjalanView({ data, searchParams, basePath }: Props)
   ];
 
   const isEmpty = data.data.length === 0;
+  const periodLabel = describePeriod(searchParams.month, searchParams.year);
 
   return (
     <div className="space-y-6">
@@ -65,12 +67,18 @@ export default function KasBerjalanView({ data, searchParams, basePath }: Props)
           <span className="inline-flex items-center rounded-md border border-info/20 bg-info/10 px-2 py-0.5 text-[11px] font-medium text-info">
             Akun Sistem
           </span>
+          <span className="inline-flex items-center rounded-md border border-line bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-fg">
+            Periode: {periodLabel}
+          </span>
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-fg sm:text-3xl">
           Kas Berjalan
         </h1>
         <p className="text-xs text-muted">
-          Buku kas berjalan aset lancar: penerimaan pemasukan, pengeluaran operasional, dan mutasi kas
+          Buku kas berjalan aset lancar: penerimaan pemasukan, pengeluaran operasional, dan mutasi kas · Periode: {periodLabel}
+        </p>
+        <p className="text-xs leading-relaxed text-muted">
+          Angka pada halaman ini dihitung langsung dari tabel sumber pemasukan, pengeluaran, dan pindah akun sesuai filter periode yang dipilih. Untuk mencocokkan saldo kas berjalan dengan laporan Neraca pada bulan dan tahun tertentu, pilih filter bulan dan tahun yang sama karena laporan Neraca menjumlahkan jurnal sampai akhir bulan terpilih.
         </p>
       </header>
 
@@ -107,11 +115,9 @@ export default function KasBerjalanView({ data, searchParams, basePath }: Props)
           <div>
             <h2 id="tabel-kas-heading" className="card-title">
               Buku Kas Berjalan (Aset Lancar)
-              {searchParams.year && (
-                <span className="font-normal text-muted ml-1.5">
-                  · Tahun {searchParams.year}
-                </span>
-              )}
+              <span className="font-normal text-muted ml-1.5">
+                · Periode: {periodLabel}
+              </span>
               {searchParams.akun && (
                 <span className="font-normal text-muted ml-1.5">
                   · Akun: {searchParams.akun}

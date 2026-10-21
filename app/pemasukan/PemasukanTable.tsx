@@ -23,28 +23,17 @@ export default function PemasukanTable({ rows, monthLabel }: Props) {
         description: "Coba sesuaikan bulan, tahun, atau filter pencarian Anda.",
       }}
     >
-      <colgroup>
-        <col className="hidden w-[5.5rem] sm:table-cell" />
-        <col />
-        <col className="hidden xl:table-cell w-[7.5rem]" />
-        <col className="hidden xl:table-cell w-[6.5rem]" />
-        <col className="hidden xl:table-cell w-[3.5rem]" />
-        <col className="hidden w-[7.5rem] md:table-cell" />
-        <col className="hidden w-[7.5rem] md:table-cell" />
-        <col className="w-[7rem]" />
-        <col className="w-[6.5rem]" />
-      </colgroup>
       <thead>
         <tr>
-          <th scope="col" className="hidden pl-5! sm:table-cell">Tanggal</th>
-          <th scope="col">Keterangan</th>
-          <th scope="col" className="hidden xl:table-cell">Lini Bisnis</th>
-          <th scope="col" className="hidden xl:table-cell">Akun Tujuan</th>
-          <th scope="col" className="hidden xl:table-cell">Mata Uang</th>
-          <th scope="col" className="num hidden md:table-cell">Total</th>
-          <th scope="col" className="num hidden md:table-cell">Diterima</th>
-          <th scope="col" className="num">Sisa</th>
-          <th scope="col" className="pr-5! text-center">Status</th>
+          <th scope="col" className="hidden w-[5.5rem] pl-5! sm:table-cell">Tanggal</th>
+          <th scope="col" className="pl-5! sm:pl-2">Keterangan</th>
+          <th scope="col" className="hidden w-[7.5rem] xl:table-cell">Lini Bisnis</th>
+          <th scope="col" className="hidden w-[6.5rem] xl:table-cell">Akun Tujuan</th>
+          <th scope="col" className="hidden w-[5rem] xl:table-cell">Mata Uang</th>
+          <th scope="col" className="num hidden w-[7rem] md:table-cell xl:w-[7.5rem]">Total</th>
+          <th scope="col" className="num hidden w-[7rem] md:table-cell xl:w-[7.5rem]">Diterima</th>
+          <th scope="col" className="num w-[6.75rem] sm:w-[7rem]">Sisa</th>
+          <th scope="col" className="w-[6.25rem] pr-5! text-center sm:w-[6.5rem]">Status</th>
         </tr>
       </thead>
       <tbody>
@@ -60,12 +49,15 @@ export default function PemasukanTable({ rows, monthLabel }: Props) {
               </td>
               <th
                 scope="row"
-                className="truncate text-xs font-medium text-fg"
+                className="truncate pl-5! text-xs font-medium text-fg sm:pl-2"
                 title={r.keterangan}
               >
                 <span className="block truncate">{r.keterangan}</span>
+                <span className="block truncate text-[10px] font-normal text-muted sm:hidden mt-0.5">
+                  {[formatDate(r.tanggal), secondaryMeta].filter(Boolean).join(" · ")}
+                </span>
                 {secondaryMeta && (
-                  <span className="block truncate text-[10px] text-muted xl:hidden font-normal mt-0.5" title={secondaryMeta}>
+                  <span className="hidden truncate text-[10px] font-normal text-muted sm:max-xl:block mt-0.5" title={secondaryMeta}>
                     {secondaryMeta}
                   </span>
                 )}
