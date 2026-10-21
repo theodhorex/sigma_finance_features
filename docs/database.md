@@ -21,6 +21,7 @@ Daftar optimasi ada di komentar kepala schema.
 | `AsetHistory.changes` | `TEXT` | `JSON` |
 | Kolom baru | - | `noReferensi`, `noSeri`, `supplier`, `bungaPersen`, `nominalTujuan`, `Aset.pengeluaranId` |
 | Aset dari Pengeluaran | tidak terhubung | `Aset.pengeluaranId` (`CHAR(36)` unique nullable, FK ke `Pengeluaran.id`, onDelete: SetNull) |
+| Liabilitas sebagai acuan | unggah ulang menggandakan hutang | `Liabilitas.kunciAcuan` (`CHAR(64)` unique nullable, SHA-256 dari nama, kategori, pihakPemberi, noReferensi ternormalisasi). Baris yang sudah ada tidak dijurnal ulang; hanya `jatuhTempo`, `bungaPersen`, `catatan` yang diperbarui; selisih nominal/terbayar menjadi peringatan |
 
 ## Invarian di service layer
 1. Per `grupId` di `JurnalNeraca`: total DEBIT = total KREDIT.

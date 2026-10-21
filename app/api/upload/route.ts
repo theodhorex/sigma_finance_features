@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUsdIdrRate } from "@/lib/server/kurs";
 import { muatAkun, muatRuleAktif } from "@/lib/server/rules";
-import { MAX_FILE_BYTES, TIPE_UPLOAD, simpanUpload, siapkanUpload, type KonteksUpload } from "@/lib/server/upload";
+import { MAX_FILE_BYTES, TIPE_UPLOAD, simpanUpload, siapkanUpload, type KonteksUpload, type LiabilitasAda } from "@/lib/server/upload";
 import type { TipeUpload } from "@/lib/server/types";
 
 // POST /api/upload   (multipart/form-data)
@@ -44,6 +44,19 @@ export async function POST(request: NextRequest) {
         }
         return found;
       },
+      liabilitasAda: async (kunci) => {
+        const found = new Map<string, LiabilitasAda>();
+        for (let i = 0; i < kunci.length; i += 1000) {
+          const rows = await prisma.liabilitas.findMany({
+            where: { kunciAcuan: { in: kunci.slice(i, i + 1000) } },
+            select: { id: true, kunciAcuan: true, nominal: true, terbayar: true, jatuhTempo: true, bungaPersen: true, catatan: true },
+          });
+          for (const r of rows) {
+            found.set(r.kunciAcuan as string, { id: r.id, nominal: Number(r.nominal), terbayar: Number(r.terbayar), jatuhTempo: r.jatuhTempo, bungaPersen: r.bungaPersen === null ? null : Number(r.bungaPersen), catatan: r.catatan });
+          }
+        }
+        return found;
+      },
       kodeAsetAda: async (kode) => {
         if (kode.length === 0) return new Set();
         const rows = await prisma.aset.findMany({ where: { kode: { in: kode } }, select: { kode: true } });
@@ -55,6 +68,7 @@ export async function POST(request: NextRequest) {
     const ringkas = {
       type, totalRows: siap.totalRows, validRows: siap.rows.length, failedRows: siap.errors.length,
       duplicateRows: siap.duplikat.length, categorizedRows: siap.dikategorikan, asetDidaftarkan: siap.asetDidaftarkan,
+      diperbarui: siap.diperbarui, tanpaPerubahan: siap.tanpaPerubahan, peringatan: siap.peringatan.slice(0, 100),
       errors: siap.errors.slice(0, 100), duplicates: siap.duplikat.slice(0, 100),
     };
 
@@ -64,8 +78,11 @@ export async function POST(request: NextRequest) {
     if (siap.rows.length === 0 && siap.errors.length === 0 && siap.duplikat.length > 0) {
       return NextResponse.json({ mode: "save", saved: false, message: "Semua baris sudah pernah diunggah; tidak ada yang disimpan.", ...ringkas });
     }
+    if (siap.rows.length === 0 && siap.errors.length === 0 && siap.diperbarui === 0 && siap.tanpaPerubahan > 0) {
+      return NextResponse.json({ mode: "save", saved: false, message: "Semua baris Liabilitas sudah ada; tidak ada yang berubah.", ...ringkas });
+    }
     const hasil = await simpanUpload(prisma, file.name, siap, akunByNama);
-    return NextResponse.json({ mode: "save", ...hasil, errors: ringkas.errors, duplicates: ringkas.duplicates }, { status: hasil.status === "PROCESSED" ? 201 : 422 });
+    return NextResponse.json({ mode: "save", ...hasil, errors: ringkas.errors, duplicates: ringkas.duplicates, peringatan: ringkas.peringatan }, { status: hasil.status === "PROCESSED" ? 201 : 422 });
   } catch (e) {
     console.error("[POST /api/upload]", e);
     return NextResponse.json({ error: "Terjadi kesalahan saat memproses file." }, { status: 500 });

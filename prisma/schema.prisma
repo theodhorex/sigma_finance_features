@@ -328,6 +328,8 @@ model Liabilitas {
   mataUang     String           @default("IDR") @db.VarChar(3)
   status       LiabilitasStatus @default(BELUM_LUNAS)
   catatan      String?          @db.Text
+  // SHA-256 (nama | kategori | pihakPemberi | noReferensi); file Liabilitas hanya acuan, baris yang sama tidak dijurnal ulang
+  kunciAcuan   String?          @unique @db.Char(64)
 
   uploadBatchId String      @db.Char(36)
   uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)

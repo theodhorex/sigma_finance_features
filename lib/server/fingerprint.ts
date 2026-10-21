@@ -33,3 +33,14 @@ export function assignFingerprints<T>(
     return n === 1 ? base : createHash("sha256").update(`${base}#${n}`).digest("hex");
   });
 }
+
+/** Kunci acuan baris Liabilitas: SHA-256 dari nama | kategori | pihakPemberi | noReferensi (dinormalisasi). */
+export function kunciAcuanLiabilitas(input: {
+  nama: string;
+  kategori: string;
+  pihakPemberi: string | null | undefined;
+  noReferensi: string | null | undefined;
+}): string {
+  const raw = [input.nama, input.kategori, input.pihakPemberi, input.noReferensi].map(norm).join("|");
+  return createHash("sha256").update(raw).digest("hex");
+}
