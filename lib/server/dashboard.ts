@@ -84,7 +84,7 @@ export async function getChart(mode: "monthly" | "yearly", year: number, month: 
     label: monthly ? String(i + 1) : MONTH_NAMES[i].slice(0, 3),
     income: Math.round(income[i]),
     expense: Math.round(expense[i]),
-  }));2
+  }));
   const ti = points.reduce((s, p) => s + p.income, 0);
   const te = points.reduce((s, p) => s + p.expense, 0);
   return { mode, totals: { income: ti, expense: te, net: ti - te }, points };
