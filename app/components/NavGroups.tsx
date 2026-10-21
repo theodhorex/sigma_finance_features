@@ -21,7 +21,7 @@ export default function NavGroups({ groups }: { groups: NavigationResponse["grou
               aria-expanded={isOpen}
               aria-controls={panelId}
               onClick={() => setClosed((c) => ({ ...c, [g.key]: isOpen }))}
-              className="flex w-full items-center justify-between rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-surface-2"
+              className="flex w-full items-center justify-between rounded-[var(--radius-ctl)] px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-surface-2"
             >
               {g.label}
               <Chevron className={`size-4 transition-transform ${isOpen ? "" : "-rotate-90"}`} />
@@ -32,7 +32,7 @@ export default function NavGroups({ groups }: { groups: NavigationResponse["grou
                   <Link
                     href={`/neraca/${g.key}`}
                     aria-current={pathname === `/neraca/${g.key}` ? "page" : undefined}
-                    className={`block truncate rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors hover:bg-surface-2 hover:text-fg ${
+                    className={`block truncate rounded-[var(--radius-ctl)] px-3 py-1.5 text-[13px] font-medium transition-colors hover:bg-surface-2 hover:text-fg ${
                       pathname === `/neraca/${g.key}` ? "bg-surface-2 text-fg" : "text-muted"
                     }`}
                   >
@@ -44,7 +44,7 @@ export default function NavGroups({ groups }: { groups: NavigationResponse["grou
                     <Link
                       href={i.href}
                       title={i.label}
-                      className="block truncate rounded-lg px-3 py-1.5 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+                      className="block truncate rounded-[var(--radius-ctl)] px-3 py-1.5 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-fg"
                     >
                       {i.label}
                     </Link>

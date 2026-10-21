@@ -101,7 +101,7 @@ export default function AppShell({ nav, children }: { nav: ReactNode; children: 
                     href={m.href}
                     onClick={() => setOpen(false)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-3 rounded-[var(--radius-ctl)] px-4 py-2.5 text-sm font-medium transition-colors ${
                       active
                         ? "bg-pill text-pill-fg"
                         : "text-muted hover:bg-surface-2 hover:text-fg"
