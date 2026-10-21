@@ -2,6 +2,12 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
+// connection() hanya berlaku di dalam lingkup permintaan Next, jadi ditiru di tes.
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  connection: vi.fn().mockResolvedValue(undefined),
+}));
+
 import { NextRequest } from "next/server";
 import { GET, POST } from "@/app/api/saldo-awal/kas/route";
 import { prisma } from "@/lib/prisma";

@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { connection, NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
   getSaldoKasAwal,
@@ -7,13 +7,12 @@ import {
   terapkanSaldoKasAwal,
 } from "@/lib/server/saldo-awal";
 
-export const dynamic = "force-dynamic";
-
 /**
  * GET /api/saldo-awal/kas
  * Mengambil saldo kas awal yang sedang tercatat: { nominal, cutoff }
  */
 export async function GET() {
+  await connection(); // dibaca saat permintaan masuk, tidak diprerender saat build
   try {
     const data = await getSaldoKasAwal(prisma);
     return NextResponse.json(data);
