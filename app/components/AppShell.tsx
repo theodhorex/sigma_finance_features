@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import ThemeToggle from "./ThemeToggle";
 import { Close, FileUp, Grid, Menu, Swap, Tag, TrendDown, TrendUp } from "./icons";
-import { buildSidebar } from "./sidebarModel";
+import { buildSidebar, pilarOf } from "./sidebarModel";
 
 const TITLES: Record<string, [string, string]> = {
   "/": ["Dashboard", "Ringkasan keuangan dan aktivitas terkini"],
@@ -70,7 +70,7 @@ export default function AppShell({ nav, children }: { nav: ReactNode; children: 
   }, [open]);
 
   return (
-    <div className="min-h-screen lg:pl-[255px]">
+    <div className="min-h-screen lg:pl-[255px]" data-pilar={pilarOf(pathname)}>
       <a
         href="#konten"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[var(--radius-ctl)] focus:bg-pill focus:px-4 focus:py-2 focus:font-semibold focus:text-pill-fg"
@@ -120,6 +120,7 @@ export default function AppShell({ nav, children }: { nav: ReactNode; children: 
             <li>
               <Link
                 href="/"
+                data-pilar="umum"
                 aria-current={pathname === "/" ? "page" : undefined}
                 className={`flex items-center gap-3 rounded-[var(--radius-ctl)] px-4 py-2 text-sm font-medium transition-colors ${
                   pathname === "/"
@@ -147,6 +148,7 @@ export default function AppShell({ nav, children }: { nav: ReactNode; children: 
                     <li key={item.href}>
                       <Link
                         href={item.href}
+                        data-pilar={pilarOf(item.href)}
                         title={item.title}
                         aria-current={active ? "page" : undefined}
                         className={`flex items-center gap-3 rounded-[var(--radius-ctl)] px-4 py-2 text-sm font-medium transition-colors ${
@@ -184,6 +186,7 @@ export default function AppShell({ nav, children }: { nav: ReactNode; children: 
                     <li key={item.href}>
                       <Link
                         href={item.href}
+                        data-pilar={pilarOf(item.href)}
                         title={item.title}
                         aria-current={active ? "page" : undefined}
                         className={`flex items-center gap-3 rounded-[var(--radius-ctl)] px-4 py-2 text-sm font-medium transition-colors ${

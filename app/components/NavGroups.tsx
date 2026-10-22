@@ -8,6 +8,7 @@ import {
   isAsetRouteActive,
   isEkuitasRouteActive,
   isLiabilitasRouteActive,
+  pilarOf,
 } from "./sidebarModel";
 
 /** Fungsi penentu tautan aktif untuk tiap pilar; pilar mencakup seluruh rute di bawahnya dan rute lama. */
@@ -38,6 +39,7 @@ export default function NavGroups(_props: { groups?: NavigationResponse["groups"
             <div key={item.href}>
               <Link
                 href={item.href}
+                data-pilar={pilarOf(item.href)}
                 title={item.title ?? item.label}
                 aria-current={isActive ? "page" : undefined}
                 className={`flex w-full items-center justify-between rounded-[var(--radius-ctl)] px-4 py-2 text-sm font-semibold transition-colors ${
@@ -46,7 +48,7 @@ export default function NavGroups(_props: { groups?: NavigationResponse["groups"
                     : "text-muted hover:bg-surface-2 hover:text-fg"
                 }`}
               >
-                <span>{item.label}</span>
+                <span className="flex items-center gap-2.5"><span aria-hidden="true" className="pilar-dot" />{item.label}</span>
               </Link>
             </div>
           );

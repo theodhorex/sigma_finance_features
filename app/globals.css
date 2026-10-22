@@ -49,12 +49,77 @@
   color-scheme: light;
 }
 
-/* Tema terang: sidebar dan kepala halaman diberi rona aksen lembut agar tidak monokrom. */
+/* Tema terang berwarna: setiap pos akuntansi punya satu rona (--pilar) yang dipakai konsisten
+   di sidebar, tab, tombol, kepala halaman, dan tabel. Atribut data-pilar dipasang di AppShell
+   (rona halaman) dan di tiap tautan sidebar (rona tautannya sendiri). Tema gelap tidak terpengaruh. */
+[data-pilar="umum"] { --pilar: #4f46e5; }
+[data-pilar="pemasukan"] { --pilar: #047857; }
+[data-pilar="pengeluaran"] { --pilar: #be123c; }
+[data-pilar="pindah"] { --pilar: #0e7490; }
+[data-pilar="aset"] { --pilar: #1d4ed8; }
+[data-pilar="liabilitas"] { --pilar: #c2410c; }
+[data-pilar="ekuitas"] { --pilar: #6d28d9; }
+
+.pilar-dot {
+  display: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 0.125rem;
+  background: var(--pilar);
+}
+:root.light .pilar-dot { display: inline-block; }
+:root.light [aria-current="page"] .pilar-dot { background: #fff; }
+
+:root.light [data-pilar] {
+  --pill-bg: var(--pilar);
+  --accent-btn: var(--pilar);
+  --focus: var(--pilar);
+}
+:root.light div[data-pilar] {
+  background: color-mix(in srgb, var(--pilar) 5%, #f3f5fc);
+}
 :root.light aside {
-  background: linear-gradient(180deg, #f7f5ff 0%, #ffffff 55%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pilar) 11%, #fff) 0%, #fff 70%);
+  border-color: color-mix(in srgb, var(--pilar) 22%, var(--border));
 }
 :root.light header {
-  background: color-mix(in srgb, #f1f3fb 88%, #ede9fe);
+  background: color-mix(in srgb, var(--pilar) 8%, #f6f7fd);
+  border-bottom: 2px solid color-mix(in srgb, var(--pilar) 40%, transparent);
+}
+:root.light header h1 { color: color-mix(in srgb, var(--pilar) 65%, #0f1522); }
+:root.light nav a[data-pilar]:not([aria-current="page"]) svg { color: var(--pilar); }
+:root.light nav a[data-pilar]:not([aria-current="page"]):hover {
+  background: color-mix(in srgb, var(--pilar) 12%, #fff);
+  color: var(--fg);
+}
+:root.light .card {
+  border-color: color-mix(in srgb, var(--pilar, #4f46e5) 20%, var(--border));
+}
+:root.light .card-head {
+  background: color-mix(in srgb, var(--pilar, #4f46e5) 6%, var(--surface));
+  border-top-left-radius: var(--radius-card);
+  border-top-right-radius: var(--radius-card);
+}
+:root.light .seg {
+  background: color-mix(in srgb, var(--pilar, #4f46e5) 11%, #fff);
+}
+:root.light .seg-item:hover:not([aria-pressed="true"]):not([aria-current="page"]) {
+  background: color-mix(in srgb, var(--pilar, #4f46e5) 10%, transparent);
+}
+:root.light .tbl thead th {
+  background: color-mix(in srgb, var(--pilar, #4f46e5) 8%, var(--surface));
+  color: color-mix(in srgb, var(--pilar, #4f46e5) 55%, var(--muted));
+}
+:root.light .tbl tbody tr:hover > * {
+  background: color-mix(in srgb, var(--pilar, #4f46e5) 6%, transparent);
+}
+:root.light .field {
+  background: #fff;
+  border-color: color-mix(in srgb, var(--pilar, #4f46e5) 28%, var(--border));
+}
+:root.light .btn-ghost {
+  background: color-mix(in srgb, var(--pilar, #4f46e5) 8%, #fff);
+  border-color: color-mix(in srgb, var(--pilar, #4f46e5) 30%, var(--border));
 }
 
 @theme inline {

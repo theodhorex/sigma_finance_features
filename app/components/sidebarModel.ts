@@ -153,3 +153,28 @@ export function buildSidebar(): SidebarStructure {
 
   return { groups, allLinks };
 }
+
+/** Pos warna sebuah alamat: tema terang memberi tiap pos akuntansi satu rona yang konsisten (sidebar, tab, tombol, kepala halaman). */
+export type PosWarna = "umum" | "pemasukan" | "pengeluaran" | "pindah" | "aset" | "liabilitas" | "ekuitas";
+
+export function pilarOf(pathname: string): PosWarna {
+  const first = pathname.split("?")[0].split("/").filter(Boolean)[0];
+  switch (first) {
+    case "pemasukan":
+    case "pengeluaran":
+    case "aset":
+    case "liabilitas":
+    case "ekuitas":
+      return first;
+    case "pindah-akun":
+      return "pindah";
+    case "aset-bersih":
+      return "aset";
+    case "neraca": {
+      const second = pathname.split("?")[0].split("/").filter(Boolean)[1];
+      return second === "aset" || second === "liabilitas" || second === "ekuitas" ? second : "umum";
+    }
+    default:
+      return "umum";
+  }
+}

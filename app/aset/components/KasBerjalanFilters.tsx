@@ -69,7 +69,7 @@ export default function KasBerjalanFilters({
 
     startTransition(() => {
       const qs = sp.toString();
-      router.push(`${basePath}${qs ? `?${qs}` : ""}`);
+      router.push(`${basePath}${qs ? `?${qs}` : ""}`, { scroll: false });
     });
   }
 

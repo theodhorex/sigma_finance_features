@@ -95,7 +95,7 @@ export default function ListFilterBar({
 
     const nextUrl = buildTransactionListUrl(basePath, queryParams);
     startTransition(() => {
-      router.push(nextUrl);
+      router.push(nextUrl, { scroll: false });
     });
   }
 

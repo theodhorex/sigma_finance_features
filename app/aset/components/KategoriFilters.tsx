@@ -48,7 +48,7 @@ export default function KategoriFilters({
 
     startTransition(() => {
       const qs = sp.toString();
-      router.push(`${basePath}${qs ? `?${qs}` : ""}`);
+      router.push(`${basePath}${qs ? `?${qs}` : ""}`, { scroll: false });
     });
   }
 

@@ -55,14 +55,14 @@ export default function NeracaClientContainer({
     const params = new URLSearchParams(searchParams.toString());
     params.set("month", String(newMonth));
     params.set("year", String(year));
-    router.push(`${currentBasePath}?${params.toString()}`);
+    router.push(`${currentBasePath}?${params.toString()}`, { scroll: false });
   };
 
   const handleYearChange = (newYear: number) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("month", String(month));
     params.set("year", String(newYear));
-    router.push(`${currentBasePath}?${params.toString()}`);
+    router.push(`${currentBasePath}?${params.toString()}`, { scroll: false });
   };
 
   const handleToggleInactive = (val: boolean) => {

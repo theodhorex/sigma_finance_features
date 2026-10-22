@@ -53,7 +53,7 @@ export default function LiabilitasFilters({
   function applyFilter(changes: Partial<LiabilitasFilterState>) {
     const targetUrl = buildLiabilitasFilterUrl(basePath, { ...state, ...changes }, lockedKategori);
     startTransition(() => {
-      router.push(targetUrl);
+      router.push(targetUrl, { scroll: false });
     });
   }
 

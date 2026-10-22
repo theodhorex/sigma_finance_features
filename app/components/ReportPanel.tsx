@@ -100,6 +100,7 @@ export default function ReportPanel({
               <li key={t.key}>
                 <Link
                   href={tabHref(t.key)}
+                  scroll={false}
                   aria-current={entity === t.key ? "page" : undefined}
                   className="seg-item"
                 >

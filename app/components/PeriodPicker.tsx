@@ -39,7 +39,7 @@ export default function PeriodPicker({
       { entity: entity !== "all" ? entity : undefined }
     );
     startTransition(() => {
-      router.replace(href);
+      router.replace(href, { scroll: false });
     });
   }
 
