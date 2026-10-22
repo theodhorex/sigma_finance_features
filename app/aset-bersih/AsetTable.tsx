@@ -168,8 +168,8 @@ export default function AsetTable({ rows }: Props) {
                     <button
                       type="button"
                       onClick={() => setEditingAset(r)}
-                      aria-label={`Edit aset ${r.namaAset}`}
-                      title={r.status === "BELUM_LENGKAP" ? "Lengkapi Data Aset" : "Edit Aset"}
+                      aria-label={`Ubah aset ${r.namaAset}`}
+                      title={r.status === "BELUM_LENGKAP" ? "Lengkapi Data Aset" : "Ubah Aset"}
                       className={`grid size-7 place-items-center rounded-lg transition-colors ${
                         r.status === "BELUM_LENGKAP"
                           ? "bg-warn/15 text-warn hover:bg-warn/25"

@@ -48,7 +48,7 @@ describe("SummaryCards component", () => {
     const markup = renderToStaticMarkup(createElement(SummaryCards, { data: dummyData }));
     expect(markup).toContain("Total Pemasukan");
     expect(markup).toContain("Total Pengeluaran");
-    expect(markup).toContain("Net (Laba / Rugi)");
+    expect(markup).toContain("Bersih (Laba / Rugi)");
     expect(markup).toContain("Nilai Buku Aset");
     expect(markup).toContain("5 transaksi");
     expect(markup).toContain("Surplus");
@@ -63,7 +63,7 @@ describe("RecentUploads component", () => {
     expect(markup).toContain("Riwayat Unggah Terakhir");
     expect(markup).toContain("Unggah Baru");
     expect(markup).toContain("Berkas");
-    expect(markup).toContain("Selesai diproses");
+    expect(markup).toContain("Berhasil diproses");
     expect(markup).not.toContain(">PROCESSED<");
   });
 });

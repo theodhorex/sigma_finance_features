@@ -49,14 +49,14 @@ export default function ListPagination({
             aria-label="Halaman sebelumnya"
             className="btn btn-ghost h-8 px-2.5 text-xs text-muted hover:text-fg"
           >
-            ← Prev
+            ← Sebelumnya
           </Link>
         ) : (
           <span
             className="btn btn-ghost h-8 cursor-not-allowed opacity-40 px-2.5 text-xs text-muted"
             aria-disabled="true"
           >
-            ← Prev
+            ← Sebelumnya
           </span>
         )}
 
@@ -88,14 +88,14 @@ export default function ListPagination({
             aria-label="Halaman berikutnya"
             className="btn btn-ghost h-8 px-2.5 text-xs text-muted hover:text-fg"
           >
-            Next →
+            Berikutnya →
           </Link>
         ) : (
           <span
             className="btn btn-ghost h-8 cursor-not-allowed opacity-40 px-2.5 text-xs text-muted"
             aria-disabled="true"
           >
-            Next →
+            Berikutnya →
           </span>
         )}
       </div>

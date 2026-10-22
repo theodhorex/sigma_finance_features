@@ -103,7 +103,7 @@ export function buildLaporanHtml(data: LaporanPdfData): string {
   <h1>SIGMA ICHIBOT</h1>
   <h2>Laporan Keuangan</h2>
   <div class="period">Periode: ${escapeHtml(period.label)}</div>
-  <div class="generated-at">Tanggal Generate: ${escapeHtml(tglGenerate)}</div>
+  <div class="generated-at">Dibuat pada: ${escapeHtml(tglGenerate)}</div>
 </div>
 
 <div class="two-col">
@@ -169,7 +169,7 @@ export function buildLaporanHtml(data: LaporanPdfData): string {
 </div>
 
 <div style="margin-top: 32px; text-align: right; font-size: 8.5pt; color: #888; border-top: 1px dashed #ddd; padding-top: 8px;">
-  Laporan ini digenerate secara otomatis oleh SIGMA ICHIBOT pada ${escapeHtml(tglGenerate)}
+  Laporan ini dibuat secara otomatis oleh SIGMA ICHIBOT pada ${escapeHtml(tglGenerate)}
 </div>
 
 <script>

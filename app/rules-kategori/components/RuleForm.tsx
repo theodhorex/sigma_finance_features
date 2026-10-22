@@ -111,7 +111,7 @@ export default function RuleForm({
     setSuccessMsg("");
 
     if (!keyword.trim()) {
-      setErrorMsg("Keyword wajib diisi.");
+      setErrorMsg("Kata kunci wajib diisi.");
       return;
     }
 
@@ -183,7 +183,7 @@ export default function RuleForm({
             <Plus className="size-4 text-info" />
           )}
           <h2 className="card-title text-sm">
-            {editingRule ? "Edit Aturan Kategorisasi" : "Tambah Aturan Baru"}
+            {editingRule ? "Ubah Aturan Kategorisasi" : "Tambah Aturan Baru"}
           </h2>
         </div>
         <div className="flex items-center gap-2">
@@ -193,7 +193,7 @@ export default function RuleForm({
               onClick={onCancelEdit}
               className="btn btn-ghost py-1 px-2.5 min-h-0 text-xs"
             >
-              <CloseIcon className="size-3.5" /> Batal Edit
+              <CloseIcon className="size-3.5" /> Batal Ubah
             </button>
           )}
           <button
@@ -213,7 +213,7 @@ export default function RuleForm({
         {/* 1. Keyword */}
         <div>
           <label htmlFor="rule-keyword" className="block text-xs font-medium text-fg mb-1">
-            1) Keyword Pada Deskripsi / Transaksi <span className="text-bad">*</span>
+            1) Kata Kunci Pada Deskripsi / Transaksi <span className="text-bad">*</span>
           </label>
           <input
             id="rule-keyword"
@@ -228,7 +228,7 @@ export default function RuleForm({
 
         {/* 2. Tipe Upload */}
         <div>
-          <span className="block text-xs font-medium text-fg mb-1.5">2) Tipe Upload Transaksi</span>
+          <span className="block text-xs font-medium text-fg mb-1.5">2) Tipe Unggah Transaksi</span>
           <div className="grid grid-cols-2 gap-1.5">
             {TIPE_OPTIONS.map((opt) => {
               const active = type === opt.value;

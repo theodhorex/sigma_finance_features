@@ -59,7 +59,7 @@ describe("DeleteConfirmDialog", () => {
     expect(html).toContain('role="dialog"');
     expect(html).toContain("Hapus Aturan Kategorisasi");
     expect(html).toContain("Beli Aset");
-    expect(html).toContain("Apakah Anda yakin ingin menghapus aturan untuk keyword");
+    expect(html).toContain("Apakah Anda yakin ingin menghapus aturan untuk kata kunci");
     expect(html).toContain("Tindakan ini tidak dapat dibatalkan.");
     expect(html).toContain("Hapus Aturan");
     expect(html).toContain("Batal");

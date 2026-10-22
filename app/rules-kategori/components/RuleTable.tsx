@@ -89,7 +89,7 @@ export default function RuleTable({
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Cari keyword/kategori..."
+              placeholder="Cari kata kunci/kategori..."
               className="field pl-8.5 py-1 text-xs min-h-[2rem]"
               aria-label="Cari aturan kategorisasi"
             />
@@ -114,7 +114,7 @@ export default function RuleTable({
           <table className="tbl tbl-fit w-full">
             <thead>
               <tr>
-                <th scope="col" className="pl-4! text-left">Keyword & Tipe</th>
+                <th scope="col" className="pl-4! text-left">Kata Kunci &amp; Tipe</th>
                 <th scope="col" className="hidden sm:table-cell text-left">Akun Neraca & Label</th>
                 <th scope="col" className="hidden sm:table-cell text-left">Logika Perhitungan</th>
                 <th scope="col" className="hidden sm:table-cell text-left">Akun Terdampak</th>

@@ -168,7 +168,7 @@ function EditAsetModalContent({
           <div>
             <h3 id="edit-aset-title" className="text-base font-semibold text-fg flex items-center gap-2">
               <SparklesIcon className="size-4 text-warn" />
-              Edit &amp; Lengkapi Data Aset
+              Ubah &amp; Lengkapi Data Aset
             </h3>
             <p className="text-xs text-muted mt-0.5">
               Kode: <span className="font-mono text-fg font-medium">{aset.kode || "—"}</span> · {aset.namaAset}

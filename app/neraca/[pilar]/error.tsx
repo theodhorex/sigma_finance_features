@@ -38,7 +38,7 @@ export default function NeracaError({
           Coba Lagi
         </button>
         <Link href="/" className="btn btn-ghost text-xs">
-          Kembali ke Dashboard
+          Kembali ke Dasbor
         </Link>
       </div>
     </div>

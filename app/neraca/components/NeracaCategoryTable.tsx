@@ -145,7 +145,7 @@ export default function NeracaCategoryTable({
                     </span>
                   ) : (
                     <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium text-muted bg-surface-2">
-                      Custom
+                      Kustom
                     </span>
                   )}
                 </td>

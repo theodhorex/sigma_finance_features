@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { formatUploadStatus } from "@/app/components/reportHelpers";
 
 describe("formatUploadStatus", () => {
-  it("maps PROCESSED to Selesai diproses", () => {
-    expect(formatUploadStatus("PROCESSED")).toBe("Selesai diproses");
+  it("maps PROCESSED to Berhasil diproses", () => {
+    expect(formatUploadStatus("PROCESSED")).toBe("Berhasil diproses");
   });
 
   it("maps FAILED to Gagal", () => {

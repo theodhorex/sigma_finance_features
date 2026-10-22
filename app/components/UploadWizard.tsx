@@ -23,7 +23,7 @@ interface Hasil {
   acuan: RingkasanAcuan;
 }
 
-const STEPS = ["Pilih file", "Pratinjau", "Hasil"];
+const STEPS = ["Pilih berkas", "Pratinjau", "Hasil"];
 const btnPrimary = "btn btn-primary";
 const btnGhost = "btn btn-ghost";
 
@@ -184,7 +184,7 @@ export default function UploadWizard() {
     setHasil({
       ok: saved, saved: body.saved !== false,
       message: typeof body.message === "string" ? body.message
-        : saved ? "Data berhasil disimpan." : "Tidak ada data yang tersimpan. Perbaiki file lalu unggah ulang.",
+        : saved ? "Data berhasil disimpan." : "Tidak ada data yang tersimpan. Perbaiki berkas lalu unggah ulang.",
       successRows: num(body.successRows), failedRows: num(body.failedRows ?? preview.failedRows),
       duplicateRows: num(body.duplicateRows ?? preview.duplicateRows), totalRows: num(body.totalRows ?? preview.totalRows),
       errors: list(body.errors), duplicates: list(body.duplicates),
@@ -222,7 +222,7 @@ export default function UploadWizard() {
       <div className="card-body">
 
       <p role="status" aria-live="polite" className="sr-only">
-        {busy === "preview" ? "Membaca file…" : busy === "save" ? "Menyimpan data…" : ""}
+        {busy === "preview" ? "Membaca berkas…" : busy === "save" ? "Menyimpan data…" : ""}
       </p>
       {error && (
         <p role="alert" className="mb-4 rounded-lg border border-bad/40 bg-bad/10 px-3 py-2.5 text-sm text-bad">{error}</p>
@@ -231,7 +231,7 @@ export default function UploadWizard() {
       {step === 1 && (
         <div className="space-y-4">
           <h3 ref={headingRef} tabIndex={-1} className="text-base font-semibold outline-none">
-            Langkah 1: pilih tipe data dan file
+            Langkah 1: pilih tipe data dan berkas
           </h3>
 
           <div className="flex flex-wrap items-end gap-3">
@@ -249,7 +249,7 @@ export default function UploadWizard() {
             </div>
 
             <button type="button" onClick={unduhTemplate} className={`${btnGhost} min-h-[2.5rem]`}>
-              <Download className="size-4" /> Unduh template CSV
+              <Download className="size-4" /> Unduh templat CSV
             </button>
           </div>
 
@@ -278,7 +278,7 @@ export default function UploadWizard() {
               <Upload className="size-5" />
             </span>
             <div className="min-w-0 flex-1">
-              <span className="block font-medium">Seret file ke sini atau tekan untuk memilih</span>
+              <span className="block font-medium">Seret berkas ke sini atau tekan untuk memilih</span>
               <span className="block text-[13px] text-muted mt-0.5">.csv, .xlsx, .xls — maksimum 10 MB</span>
             </div>
             <input
@@ -293,7 +293,7 @@ export default function UploadWizard() {
 
           {file && (
             <p className="text-sm">
-              File terpilih: <span className="font-semibold break-all">{file.name}</span>{" "}
+              Berkas terpilih: <span className="font-semibold break-all">{file.name}</span>{" "}
               <span className="text-muted">({(file.size / 1024).toFixed(1)} KB)</span>
             </p>
           )}
@@ -306,7 +306,7 @@ export default function UploadWizard() {
               disabled={!file || busy !== null}
               className={btnPrimary}
             >
-              {busy === "preview" ? "Membaca file…" : "Lihat pratinjau"}
+              {busy === "preview" ? "Membaca berkas…" : "Lihat pratinjau"}
             </button>
           </div>
         </div>
@@ -340,7 +340,7 @@ export default function UploadWizard() {
             <p className="scroll-hint px-0!">Geser tabel ke samping untuk melihat semua kolom →</p>
             <div className="table-wrap mt-2 rounded-lg border border-line" tabIndex={0} role="region" aria-label="Contoh baris pratinjau">
               <table className="tbl min-w-[640px]">
-                <caption className="sr-only">Contoh baris hasil baca file</caption>
+                <caption className="sr-only">Contoh baris hasil baca berkas</caption>
                 <thead>
                   <tr>
                     {cols.map((c) => <th key={c} scope="col">{c}</th>)}
@@ -368,7 +368,7 @@ export default function UploadWizard() {
               <button type="button" onClick={simpan} disabled={preview.validRows === 0 || busy !== null} className={btnPrimary}>
                 {busy === "save" ? "Menyimpan…" : `Simpan ${preview.validRows.toLocaleString("id-ID")} baris`}
               </button>
-              <button type="button" onClick={ulang} disabled={busy !== null} className={btnGhost}>Ganti file</button>
+              <button type="button" onClick={ulang} disabled={busy !== null} className={btnGhost}>Ganti berkas</button>
             </div>
             {preview.validRows === 0 && (
               <p className="text-xs text-muted">Tidak ada baris valid, jadi tombol Simpan dinonaktifkan.</p>
@@ -399,7 +399,7 @@ export default function UploadWizard() {
           {/* Sticky action bar */}
           <div className="sticky bottom-0 z-10 mt-6 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 py-3 bg-surface/95 backdrop-blur-xs border-t border-line flex flex-wrap items-center gap-3 rounded-b-[var(--radius-card)]">
             <Link href="/" className={btnPrimary}>Lihat dashboard</Link>
-            <button type="button" onClick={ulang} className={btnGhost}>Unggah file lain</button>
+            <button type="button" onClick={ulang} className={btnGhost}>Unggah berkas lain</button>
           </div>
         </div>
       )}

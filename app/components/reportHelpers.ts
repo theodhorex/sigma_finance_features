@@ -24,7 +24,7 @@ export function balanceStatus(totalAssets: number, totalLiabilities: number, tot
 export function formatUploadStatus(status: string): string {
   switch (status) {
     case "PROCESSED":
-      return "Selesai diproses";
+      return "Berhasil diproses";
     case "FAILED":
       return "Gagal";
     case "PENDING":

@@ -20,9 +20,9 @@ export const UPLOAD_TYPES: { value: TipeUpload; label: string; kolom: string[] }
 export function validateFile(file: { name: string; size: number }): string | null {
   const dot = file.name.lastIndexOf(".");
   const ext = dot >= 0 ? file.name.slice(dot + 1).toLowerCase() : "";
-  if (!(EXTENSIONS as readonly string[]).includes(ext)) return "Format file tidak didukung. Gunakan .xlsx, .xls, atau .csv.";
-  if (file.size === 0) return "File kosong.";
-  if (file.size > MAX_FILE_BYTES) return `File terlalu besar. Maksimum ${MAX_FILE_BYTES / 1024 / 1024} MB.`;
+  if (!(EXTENSIONS as readonly string[]).includes(ext)) return "Format berkas tidak didukung. Gunakan .xlsx, .xls, atau .csv.";
+  if (file.size === 0) return "Berkas kosong.";
+  if (file.size > MAX_FILE_BYTES) return `Berkas terlalu besar. Maksimum ${MAX_FILE_BYTES / 1024 / 1024} MB.`;
   return null;
 }
 
@@ -47,7 +47,7 @@ export interface RingkasanAcuan {
 }
 
 export const ACUAN_HINT =
-  "File ini dipakai sebagai acuan. Baris yang sudah ada tidak dihitung ulang; hanya data non-uang yang diperbarui. Penambahan aset atau hutang yang sebenarnya dicatat lewat file Pemasukan dan Pengeluaran.";
+  "Berkas ini dipakai sebagai acuan. Baris yang sudah ada tidak dihitung ulang; hanya data non-uang yang diperbarui. Penambahan aset atau hutang yang sebenarnya dicatat lewat berkas Pemasukan dan Pengeluaran.";
 
 export function isAcuanType(type: TipeUpload): boolean {
   return type === "ASET" || type === "LIABILITAS";

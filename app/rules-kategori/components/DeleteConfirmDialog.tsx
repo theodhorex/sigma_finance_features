@@ -25,7 +25,7 @@ export default function DeleteConfirmDialog({
       description={
         rule ? (
           <>
-            Apakah Anda yakin ingin menghapus aturan untuk keyword{" "}
+            Apakah Anda yakin ingin menghapus aturan untuk kata kunci{" "}
             <strong className="text-fg font-mono">“{rule.keyword}”</strong>? Tindakan ini tidak dapat dibatalkan.
           </>
         ) : (

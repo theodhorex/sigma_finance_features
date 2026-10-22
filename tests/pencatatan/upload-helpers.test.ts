@@ -8,8 +8,8 @@ describe("validateFile", () => {
     for (const name of ["a.csv", "b.XLSX", "c.xls"]) expect(validateFile({ name, size: 10 })).toBeNull();
   });
   it("menolak ekstensi lain", () => {
-    expect(validateFile({ name: "a.pdf", size: 10 })).toMatch(/Format file/);
-    expect(validateFile({ name: "csv", size: 10 })).toMatch(/Format file/);
+    expect(validateFile({ name: "a.pdf", size: 10 })).toMatch(/Format berkas/);
+    expect(validateFile({ name: "csv", size: 10 })).toMatch(/Format berkas/);
   });
   it("menolak file kosong", () => {
     expect(validateFile({ name: "a.csv", size: 0 })).toMatch(/kosong/);

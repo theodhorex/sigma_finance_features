@@ -60,7 +60,7 @@ describe("buildLaporanHtml", () => {
     expect(html).toContain("SIGMA ICHIBOT");
     expect(html).toContain("Laporan Keuangan");
     expect(html).toContain("Periode: Oktober 2026");
-    expect(html).toContain("Tanggal Generate:");
+    expect(html).toContain("Dibuat pada:");
     expect(html).toContain("Neraca (Laporan Posisi Keuangan)");
     expect(html).toContain("Laporan Laba Rugi");
     expect(html).toContain("Dibuat oleh,");

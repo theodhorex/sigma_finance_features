@@ -35,7 +35,7 @@ export default function SummaryCards({ data }: { data: DashboardResponse }) {
       href: "/pengeluaran",
     },
     {
-      title: "Net (Laba / Rugi)",
+      title: "Bersih (Laba / Rugi)",
       icon: <Scale className="size-5" />,
       tone: "information",
       amount: summary.net.total,

@@ -29,6 +29,6 @@ describe("isAcuanType", () => {
     expect(isAcuanType("ASET")).toBe(true);
     expect(isAcuanType("LIABILITAS")).toBe(true);
     for (const t of ["PEMASUKAN", "PENGELUARAN", "PINDAH_AKUN"] as const) expect(isAcuanType(t)).toBe(false);
-    expect(ACUAN_HINT).toMatch(/^File ini dipakai sebagai acuan\./);
+    expect(ACUAN_HINT).toMatch(/^Berkas ini dipakai sebagai acuan\./);
   });
 });
