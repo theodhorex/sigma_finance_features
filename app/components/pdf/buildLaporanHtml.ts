@@ -1,5 +1,5 @@
 import { formatRupiah } from "@/lib/format";
-import type { LaporanPdfData } from "@/lib/types/laporan-pdf";
+import type { LaporanPdfData, LaporanPdfLabaRugi, LaporanPdfNeraca } from "@/lib/types/laporan-pdf";
 import type { ReportLine } from "@/lib/types/dashboard";
 
 /** Escape karakter berbahaya untuk mencegah XSS pada HTML cetak. */
@@ -45,15 +45,8 @@ function renderRows(lines: ReportLine[] | undefined, emptyText: string): string 
     .join("");
 }
 
-/**
- * Fungsi murni untuk menghasilkan string HTML dokumen laporan keuangan siap cetak.
- * Meniru tata letak SIGMA ICHIBOT dengan Neraca & Laba Rugi, footer tanda tangan,
- * dan auto-print browser.
- */
-export function buildLaporanHtml(data: LaporanPdfData): string {
-  const { period, neraca, labaRugi, generatedAt } = data;
-  const tglGenerate = formatGeneratedDate(generatedAt);
-
+/** Blok dua kolom: Neraca (kiri) dan Laporan Laba Rugi (kanan) untuk satu periode. */
+function renderLaporanBlock(neraca: LaporanPdfNeraca, labaRugi: LaporanPdfLabaRugi): string {
   const asetRows = renderRows(neraca.assets, "Belum ada data aset");
   const liabilitasRows = renderRows(neraca.liabilities, "Belum ada data liabilitas");
   const ekuitasRows = renderRows(neraca.equity, "Belum ada data ekuitas");
@@ -65,48 +58,7 @@ export function buildLaporanHtml(data: LaporanPdfData): string {
     ? `<tr><td colspan="2" class="balance-status balanced">✓ Neraca Seimbang (Aset = Liabilitas + Ekuitas)</td></tr>`
     : `<tr><td colspan="2" class="balance-status unbalanced">⚠ Neraca Tidak Seimbang</td></tr>`;
 
-  return `<!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8"/>
-<title>Laporan Keuangan - ${escapeHtml(period.label)}</title>
-<style>
-  * { margin:0; padding:0; box-sizing:border-box; }
-  body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11pt; color: #111; background: #fff; padding: 32px 40px; }
-  .header { text-align: center; margin-bottom: 36px; border-bottom: 2px solid #111; padding-bottom: 16px; }
-  .header h1 { font-size: 16pt; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-  .header h2 { font-size: 12pt; font-weight: 600; margin-top: 4px; color: #333; }
-  .header .period { font-size: 11pt; color: #555; margin-top: 2px; }
-  .header .generated-at { font-size: 9.5pt; color: #666; margin-top: 4px; font-style: italic; }
-  .section { margin-bottom: 32px; }
-  .section h3 { font-size: 12pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #ccc; padding-bottom: 6px; margin-bottom: 12px; }
-  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 32px; }
-  table { width: 100%; border-collapse: collapse; }
-  table tr td { padding: 5px 4px; font-size: 10.5pt; }
-  table tr td:last-child { text-align: right; }
-  table .subheader td { font-weight: 600; font-size: 10pt; text-transform: uppercase; letter-spacing: 0.3px; color: #444; background: #f5f5f5; padding: 5px 6px; text-align: left !important; border-radius: 2px; }
-  table .total-row td { font-weight: 700; border-top: 1px solid #999; padding-top: 7px; }
-  table .grand-total td { font-weight: 800; font-size: 12pt; border-top: 2.5px double #111; padding-top: 8px; margin-top: 4px; }
-  table .green { color: #16a34a; }
-  table .red { color: #dc2626; }
-  table .amount { font-variant-numeric: tabular-nums; }
-  table .balance-status { font-size: 9pt; padding-top: 6px; text-align: right; }
-  table .balance-status.balanced { color: #16a34a; font-weight: 600; }
-  table .balance-status.unbalanced { color: #dc2626; font-weight: 600; }
-  .footer { margin-top: 60px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; text-align: center; font-size: 10pt; }
-  .footer .sign-area { border-top: 1px solid #999; padding-top: 60px; margin-top: 8px; }
-  @media print { body { padding: 0; } }
-</style>
-</head>
-<body>
-<div class="header">
-  <h1>SIGMA ICHIBOT</h1>
-  <h2>Laporan Keuangan</h2>
-  <div class="period">Periode: ${escapeHtml(period.label)}</div>
-  <div class="generated-at">Dibuat pada: ${escapeHtml(tglGenerate)}</div>
-</div>
-
-<div class="two-col">
+  return `<div class="two-col">
   <!-- NERACA -->
   <div class="section">
     <h3>Neraca (Laporan Posisi Keuangan)</h3>
@@ -151,7 +103,81 @@ export function buildLaporanHtml(data: LaporanPdfData): string {
       </tr>
     </table>
   </div>
+</div>`;
+}
+
+/**
+ * Fungsi murni untuk menghasilkan string HTML dokumen laporan keuangan siap cetak.
+ * Meniru tata letak SIGMA ICHIBOT dengan Neraca & Laba Rugi, footer tanda tangan,
+ * dan auto-print browser.
+ */
+export function buildLaporanHtml(data: LaporanPdfData): string {
+  const { period, neraca, labaRugi, generatedAt } = data;
+  const tglGenerate = formatGeneratedDate(generatedAt);
+
+  const bulanan = data.bulanan ?? [];
+  const bulananHtml = bulanan
+    .map(
+      (b) => `<div class="month-page">
+<div class="month-title">Rincian Bulan ${escapeHtml(b.label)}</div>
+${renderLaporanBlock(b.neraca, b.labaRugi)}
+</div>`
+    )
+    .join("\n");
+  const ringkasanTitle = bulanan.length
+    ? `<div class="month-title year-title">Rincian Satu Tahun Penuh (${escapeHtml(String(period.year))})</div>`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<title>Laporan Keuangan - ${escapeHtml(period.label)}</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11pt; color: #111; background: #fff; padding: 32px 40px; }
+  .header { text-align: center; margin-bottom: 36px; border-bottom: 2px solid #111; padding-bottom: 16px; }
+  .header h1 { font-size: 16pt; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .header h2 { font-size: 12pt; font-weight: 600; margin-top: 4px; color: #333; }
+  .header .period { font-size: 11pt; color: #555; margin-top: 2px; }
+  .header .generated-at { font-size: 9.5pt; color: #666; margin-top: 4px; font-style: italic; }
+  .section { margin-bottom: 32px; }
+  .section h3 { font-size: 12pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #ccc; padding-bottom: 6px; margin-bottom: 12px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 32px; }
+  table { width: 100%; border-collapse: collapse; }
+  table tr td { padding: 5px 4px; font-size: 10.5pt; }
+  table tr td:last-child { text-align: right; }
+  table .subheader td { font-weight: 600; font-size: 10pt; text-transform: uppercase; letter-spacing: 0.3px; color: #444; background: #f5f5f5; padding: 5px 6px; text-align: left !important; border-radius: 2px; }
+  table .total-row td { font-weight: 700; border-top: 1px solid #999; padding-top: 7px; }
+  table .grand-total td { font-weight: 800; font-size: 12pt; border-top: 2.5px double #111; padding-top: 8px; margin-top: 4px; }
+  table .green { color: #16a34a; }
+  table .red { color: #dc2626; }
+  table .amount { font-variant-numeric: tabular-nums; }
+  table .balance-status { font-size: 9pt; padding-top: 6px; text-align: right; }
+  table .balance-status.balanced { color: #16a34a; font-weight: 600; }
+  table .balance-status.unbalanced { color: #dc2626; font-weight: 600; }
+  .footer { margin-top: 60px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; text-align: center; font-size: 10pt; }
+  .footer .sign-area { border-top: 1px solid #999; padding-top: 60px; margin-top: 8px; }
+  .month-title { font-size: 13pt; font-weight: 700; margin-bottom: 14px; padding: 6px 10px; background: #f0f0f0; border-left: 4px solid #111; }
+  .month-page { break-after: page; page-break-after: always; }
+  .year-page { break-before: page; page-break-before: always; }
+  @page { margin: 12mm; }
+  @media print { body { padding: 0; } }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>SIGMA ICHIBOT</h1>
+  <h2>Laporan Keuangan</h2>
+  <div class="period">Periode: ${escapeHtml(period.label)}</div>
+  <div class="generated-at">Dibuat pada: ${escapeHtml(tglGenerate)}</div>
 </div>
+
+${bulananHtml}
+
+<div class="year-page">
+${ringkasanTitle}
+${renderLaporanBlock(neraca, labaRugi)}
 
 <div class="footer">
   <div>
@@ -170,6 +196,7 @@ export function buildLaporanHtml(data: LaporanPdfData): string {
 
 <div style="margin-top: 32px; text-align: right; font-size: 8.5pt; color: #888; border-top: 1px dashed #ddd; padding-top: 8px;">
   Laporan ini dibuat secara otomatis oleh SIGMA ICHIBOT pada ${escapeHtml(tglGenerate)}
+</div>
 </div>
 
 <script>

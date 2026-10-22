@@ -156,6 +156,34 @@ describe("lib/server/laporan-pdf", () => {
     });
   });
 
+  describe("buildLaporanPdf mode tahun", () => {
+    const neraca = {
+      assets: [], totalAssets: 0, liabilities: [], totalLiabilities: 0,
+      equity: [], totalEquity: 0, liabilitiesPlusEquity: 0,
+    };
+    const labaRugi = { revenue: [], totalRevenue: 0, incomeCount: 0, expense: [], totalExpense: 0, expenseCount: 0, net: 0 };
+
+    it("memuat rincian per bulan sampai bulan berjalan pada tahun ini", async () => {
+      vi.mocked(hitungNeraca).mockResolvedValue(neraca);
+      vi.mocked(hitungLabaRugi).mockResolvedValue(labaRugi);
+
+      const res = await buildLaporanPdf(2026, null, new Date("2026-03-15T00:00:00Z"));
+
+      expect(res.period.month).toBeNull();
+      expect(res.bulanan?.map((b) => b.label)).toEqual(["Januari 2026", "Februari 2026", "Maret 2026"]);
+      expect(hitungNeraca).toHaveBeenCalledWith(2026, null);
+      expect(hitungNeraca).toHaveBeenCalledWith(2026, 2);
+    });
+
+    it("memuat 12 bulan untuk tahun lalu dan tanpa rincian pada mode bulan", async () => {
+      vi.mocked(hitungNeraca).mockResolvedValue(neraca);
+      vi.mocked(hitungLabaRugi).mockResolvedValue(labaRugi);
+
+      expect((await buildLaporanPdf(2025, null, new Date("2026-03-15T00:00:00Z"))).bulanan).toHaveLength(12);
+      expect((await buildLaporanPdf(2026, 3)).bulanan).toBeUndefined();
+    });
+  });
+
   describe("GET /api/reports/pdf route handler", () => {
     it("mengembalikan 200 dengan LaporanPdfData dan header Cache-Control: no-store", async () => {
       vi.mocked(hitungNeraca).mockResolvedValueOnce({

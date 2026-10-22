@@ -1,6 +1,6 @@
 import "server-only";
 import { MONTH_NAMES } from "@/lib/format";
-import type { LaporanPdfData } from "@/lib/types/laporan-pdf";
+import type { LaporanPdfBulan, LaporanPdfData } from "@/lib/types/laporan-pdf";
 import { hitungLabaRugi, hitungNeraca } from "@/lib/server/laporan";
 import { ParamError, intParam } from "@/lib/server/params";
 
@@ -42,8 +42,11 @@ export function parseLaporanPdfParams(
   return { mode: modeRaw, month, year };
 }
 
-/** Mengambil data neraca & laba rugi konsolidasi terformat untuk Laporan PDF. */
-export async function buildLaporanPdf(year: number, month: number | null): Promise<LaporanPdfData> {
+/** Neraca & laba rugi konsolidasi satu periode (month null = satu tahun penuh). */
+async function ringkasPeriode(
+  year: number,
+  month: number | null
+): Promise<Pick<LaporanPdfData, "neraca" | "labaRugi">> {
   const [neraca, labaRugi] = await Promise.all([
     hitungNeraca(year, month),
     hitungLabaRugi(year, month, "all"),
@@ -52,12 +55,6 @@ export async function buildLaporanPdf(year: number, month: number | null): Promi
   const isBalanced = Math.abs(neraca.totalAssets - neraca.liabilitiesPlusEquity) < 1;
 
   return {
-    generatedAt: new Date().toISOString(),
-    period: {
-      year,
-      month,
-      label: formatPeriodeLabel(year, month),
-    },
     neraca: {
       assets: neraca.assets,
       totalAssets: neraca.totalAssets,
@@ -75,5 +72,46 @@ export async function buildLaporanPdf(year: number, month: number | null): Promi
       totalExpense: labaRugi.totalExpense,
       net: labaRugi.net,
     },
+  };
+}
+
+/** Bulan terakhir yang sudah berjalan pada tahun itu: 12 untuk tahun lalu, 0 untuk tahun depan. */
+function bulanTerakhir(year: number, now: Date): number {
+  if (year < now.getFullYear()) return 12;
+  return year === now.getFullYear() ? now.getMonth() + 1 : 0;
+}
+
+/**
+ * Mengambil data neraca & laba rugi konsolidasi terformat untuk Laporan PDF.
+ * Pada mode tahun (month null), `bulanan` memuat rincian tiap bulan yang sudah berjalan.
+ */
+export async function buildLaporanPdf(
+  year: number,
+  month: number | null,
+  now = new Date()
+): Promise<LaporanPdfData> {
+  const utama = await ringkasPeriode(year, month);
+
+  let bulanan: LaporanPdfBulan[] | undefined;
+  if (month === null) {
+    const bulan = Array.from({ length: bulanTerakhir(year, now) }, (_, i) => i + 1);
+    bulanan = await Promise.all(
+      bulan.map(async (m) => ({
+        month: m,
+        label: formatPeriodeLabel(year, m),
+        ...(await ringkasPeriode(year, m)),
+      }))
+    );
+  }
+
+  return {
+    generatedAt: new Date().toISOString(),
+    period: {
+      year,
+      month,
+      label: formatPeriodeLabel(year, month),
+    },
+    ...utama,
+    ...(bulanan ? { bulanan } : {}),
   };
 }

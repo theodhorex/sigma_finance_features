@@ -156,3 +156,31 @@ describe("buildLaporanHtml", () => {
     expect(unbalancedHtml).toContain("Neraca Tidak Seimbang");
   });
 });
+
+describe("buildLaporanHtml mode tahun", () => {
+  const neraca = {
+    assets: [], totalAssets: 0, liabilities: [], totalLiabilities: 0,
+    equity: [], totalEquity: 0, liabilitiesPlusEquity: 0, isBalanced: true,
+  };
+  const labaRugi = { revenue: [], totalRevenue: 0, expense: [], totalExpense: 0, net: 0 };
+
+  it("menaruh halaman tiap bulan lebih dulu, lalu rincian satu tahun penuh paling bawah", () => {
+    const html = buildLaporanHtml({
+      generatedAt: "2026-10-21T02:00:00Z",
+      period: { year: 2026, month: null, label: "Tahun 2026 (Januari - Desember)" },
+      neraca,
+      labaRugi,
+      bulanan: [
+        { month: 1, label: "Januari 2026", neraca, labaRugi },
+        { month: 2, label: "Februari 2026", neraca, labaRugi },
+      ],
+    });
+    const jan = html.indexOf("Rincian Bulan Januari 2026");
+    const feb = html.indexOf("Rincian Bulan Februari 2026");
+    const tahun = html.indexOf("Rincian Satu Tahun Penuh (2026)");
+    expect(jan).toBeGreaterThan(-1);
+    expect(feb).toBeGreaterThan(jan);
+    expect(tahun).toBeGreaterThan(feb);
+    expect(html.indexOf("Dibuat oleh,")).toBeGreaterThan(tahun);
+  });
+});
