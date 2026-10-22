@@ -8,7 +8,7 @@ import { Close, FileUp, Grid, Menu, Swap, Tag, TrendDown, TrendUp } from "./icon
 import { buildSidebar } from "./sidebarModel";
 
 const TITLES: Record<string, [string, string]> = {
-  "/": ["Dasbor", "Ringkasan keuangan dan aktivitas terkini"],
+  "/": ["Dashboard", "Ringkasan keuangan dan aktivitas terkini"],
 };
 
 const STATIC_TITLES: Record<string, string> = {
@@ -128,7 +128,7 @@ export default function AppShell({ nav, children }: { nav: ReactNode; children: 
                 }`}
               >
                 <Grid className="size-5 shrink-0" />
-                <span className="min-w-0 leading-snug">Dasbor</span>
+                <span className="min-w-0 leading-snug">Dashboard</span>
               </Link>
             </li>
           </ul>

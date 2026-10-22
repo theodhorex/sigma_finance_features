@@ -102,7 +102,7 @@ export function buildSidebar(): SidebarStructure {
   const groups: NavGroup[] = [
     {
       id: "dashboard",
-      items: [{ label: "Dasbor", href: "/", icon: "Grid" }],
+      items: [{ label: "Dashboard", href: "/", icon: "Grid" }],
     },
     {
       id: "input-data",
