@@ -101,7 +101,7 @@ export default function RuleTable({
         <div className="card-body text-center py-16" role="status">
           <p className="text-sm font-medium text-fg">Tidak ada aturan yang sesuai.</p>
           <p className="text-xs text-muted mt-1">
-            Gunakan form di samping untuk membuat aturan baru atau ubah filter pencarian.
+            Gunakan panel "Tambah Aturan Baru" di atas untuk membuat aturan baru atau ubah filter pencarian.
           </p>
         </div>
       ) : (
