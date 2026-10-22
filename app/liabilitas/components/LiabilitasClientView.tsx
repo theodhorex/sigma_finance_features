@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import LiabilitasTable from "./LiabilitasTable";
 import BayarLiabilitasModal from "./BayarLiabilitasModal";
-import LiabilitasPagination from "./LiabilitasPagination";
+import { Pagination } from "@/app/components/ui/Pagination";
+import { buildLiabilitasPageUrl } from "../lib/filterUrl";
 import type { LiabilitasQueryParams, LiabilitasRow } from "@/lib/types/liabilitas";
 
 interface Props {
@@ -69,6 +70,11 @@ export default function LiabilitasClientView({
     setModalOpen(true);
   }
 
+  const handleCloseBayar = useCallback(() => {
+    setModalOpen(false);
+    setSelectedRow(null);
+  }, []);
+
   function handleSuccess(msg: string) {
     setToastMessage(msg);
     setTimeout(() => {
@@ -117,22 +123,20 @@ export default function LiabilitasClientView({
           onBayar={handleOpenBayar}
         />
 
-        <LiabilitasPagination
-          page={page}
+        <Pagination
+          currentPage={page}
           totalPages={totalPages}
-          total={total}
-          params={params}
-          basePath={basePath}
+          totalItems={total}
+          itemLabel="kewajiban"
+          accessibleLabel="Paginasi tabel liabilitas"
+          createPageUrl={(targetPage) => buildLiabilitasPageUrl(basePath, params, targetPage)}
         />
       </div>
 
       {/* Modal Bayar Liabilitas */}
       <BayarLiabilitasModal
         isOpen={modalOpen}
-        onClose={() => {
-          setModalOpen(false);
-          setSelectedRow(null);
-        }}
+        onClose={handleCloseBayar}
         onSuccess={handleSuccess}
         liabilitas={selectedRow}
       />

@@ -20,6 +20,8 @@ const STATIC_TITLES: Record<string, string> = {
   "/aset": "Aset",
   "/aset-bersih": "Aset Bersih",
   "/aset/inventaris": "Aset · Inventaris dan Penyusutan",
+  "/liabilitas/ringkasan": "Liabilitas · Ringkasan Neraca",
+  "/ekuitas": "Ekuitas",
 };
 
 const PILAR_LABEL: Record<string, string> = {
@@ -39,6 +41,8 @@ export function routeTitle(pathname: string): string {
   const cleanPath = pathname.split("?")[0].replace(/\/+$/, "") || "/";
   if (cleanPath === "/aset") return "Aset";
   if (cleanPath === "/aset/inventaris") return "Aset · Inventaris dan Penyusutan";
+  if (cleanPath === "/liabilitas/ringkasan") return "Liabilitas · Ringkasan Neraca";
+  if (cleanPath === "/ekuitas") return "Ekuitas";
   const [first, second] = cleanPath.split("/").filter(Boolean);
   if (first === "neraca" && second && PILAR_LABEL[second]) return `Neraca ${PILAR_LABEL[second]}`;
   if (first && PILAR_LABEL[first]) return second ? `${PILAR_LABEL[first]} · ${titleCase(second)}` : PILAR_LABEL[first];

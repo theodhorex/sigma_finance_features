@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatAmountWithCurrency, getTodayDateString } from "../lib/format";
 import { validatePaymentAmount } from "../lib/validation";
+import { ModalDialog } from "@/app/components/ui/ModalDialog";
 import type { LiabilitasRow } from "@/lib/types/liabilitas";
 
 interface BayarLiabilitasModalProps {
@@ -91,25 +92,24 @@ function BayarFormDialog({
 
   const initialInputRef = useRef<HTMLInputElement>(null);
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
+  const loadingRef = useRef(false);
 
+  useEffect(() => {
+    loadingRef.current = loading;
+  }, [loading]);
+
+  // Fokus awal ke kolom nominal (setelah ModalDialog memindahkan fokus ke kontrol pertama).
   useEffect(() => {
     const timer = setTimeout(() => {
       initialInputRef.current?.focus();
     }, 50);
+    return () => clearTimeout(timer);
+  }, []);
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !loading) {
-        e.preventDefault();
-        onClose();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [loading, onClose]);
+  // Esc dan klik latar tidak menutup dialog saat pembayaran sedang diproses; identitas fungsi dijaga stabil.
+  const handleDialogClose = useCallback(() => {
+    if (!loadingRef.current) onClose();
+  }, [onClose]);
 
   const validation = validatePaymentAmount(bayarNominal, liabilitas.sisa);
   const numericBayar = validation.valid && validation.amount ? validation.amount : 0;
@@ -159,22 +159,14 @@ function BayarFormDialog({
   }
 
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !loading) {
-          onClose();
-        }
-      }}
+    <ModalDialog
+      isOpen
+      onClose={handleDialogClose}
+      titleIdentifier="bayar-modal-title"
+      descriptionIdentifier="bayar-modal-desc"
+      maximumWidthClassName="max-w-lg"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="bayar-modal-title"
-        aria-describedby="bayar-modal-desc"
-        className="card w-full max-w-lg shadow-2xl p-6 bg-surface border border-line"
-      >
+      <div className="p-6">
         {/* Modal Header */}
         <div className="flex items-start justify-between pb-4 border-b border-line">
           <div>
@@ -351,7 +343,7 @@ function BayarFormDialog({
           </div>
         </form>
       </div>
-    </div>
+    </ModalDialog>
   );
 }
 
@@ -361,16 +353,6 @@ export default function BayarLiabilitasModal({
   onSuccess,
   liabilitas,
 }: BayarLiabilitasModalProps) {
-  const previousActiveElement = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (isOpen) {
-      previousActiveElement.current = document.activeElement as HTMLElement | null;
-    } else if (previousActiveElement.current) {
-      previousActiveElement.current.focus();
-    }
-  }, [isOpen]);
-
   if (!isOpen || !liabilitas) return null;
 
   return (

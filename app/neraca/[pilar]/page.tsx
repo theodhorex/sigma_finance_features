@@ -1,7 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { isValidPilar } from "../lib/validation";
-import PilarPage from "../components/PilarPage";
-import { buildRedirectUrl } from "@/app/aset/tabs";
+import { resolvePilarRedirect } from "../lib/redirect";
 
 export const instant = false;
 
@@ -16,15 +14,12 @@ export default async function Page({
   searchParams: SP;
 }) {
   const { pilar } = await params;
+  const sp = await searchParams;
 
-  if (!isValidPilar(pilar)) {
+  const target = resolvePilarRedirect(pilar, sp);
+  if (!target) {
     notFound();
   }
 
-  if (pilar === "aset") {
-    const sp = await searchParams;
-    redirect(buildRedirectUrl("/aset", sp));
-  }
-
-  return <PilarPage pilar={pilar} searchParams={searchParams} />;
+  redirect(target);
 }

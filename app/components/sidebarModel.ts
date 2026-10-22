@@ -1,7 +1,3 @@
-import type { NavigationResponse } from "@/lib/types/dashboard";
-
-export type AccordionKey = "liabilitas" | "ekuitas";
-
 export interface NavItem {
   label: string;
   href: string;
@@ -9,17 +5,10 @@ export interface NavItem {
   icon?: string;
 }
 
-export interface NavAccordion {
-  key: AccordionKey;
-  label: string;
-  items: NavItem[];
-}
-
 export interface NavGroup {
   id: string;
   title?: string;
   items?: NavItem[];
-  accordions?: NavAccordion[];
 }
 
 export interface SidebarStructure {
@@ -29,7 +18,8 @@ export interface SidebarStructure {
 
 /**
  * Daftar 21 tautan navigasi sebelum perombakan (berdasarkan Audit 31 Bagian 1.1).
- * Seluruh pos neraca Aset kini dipusatkan di /aset dan dapat dijangkau lewat tab antarmuka.
+ * Seluruh pos neraca Aset, Liabilitas, dan Ekuitas kini masing-masing dipusatkan di satu tautan
+ * (/aset, /liabilitas, /ekuitas) dan dapat dijangkau lewat tab antarmuka atau tabel ringkasan.
  */
 export const OLD_SIDEBAR_ROUTES = [
   "/",
@@ -82,96 +72,33 @@ export function isAsetRouteActive(pathname: string): boolean {
   );
 }
 
-/**
- * Menentukan akordeon mana yang harus terbuka berdasarkan pathname aktif.
- * Bawaannya tertutup (mengembalikan null) jika rute aktif tidak berada di dalam pos neraca.
- */
-export function groupAktif(
-  pathname: string,
-  apiGroups?: NavigationResponse["groups"]
-): AccordionKey | null {
-  const p = pathname.split("?")[0].replace(/\/$/, "") || "/";
-
-  if (p === "/liabilitas" || p === "/neraca/liabilitas" || p.startsWith("/liabilitas/")) {
-    return "liabilitas";
-  }
-  if (p === "/neraca/ekuitas" || p.startsWith("/ekuitas/")) {
-    return "ekuitas";
-  }
-
-  if (apiGroups) {
-    for (const g of apiGroups) {
-      if (g.key === "liabilitas" || g.key === "ekuitas") {
-        if (g.items.some((item) => item.href === p || p.startsWith(`${item.href}/`))) {
-          return g.key;
-        }
-      }
-    }
-  }
-
-  return null;
+/** Memeriksa apakah alamat berada di bawah salah satu awalan (pada batas segmen alamat). */
+function isUnderAny(pathname: string, roots: readonly string[]): boolean {
+  const p = pathname.split("?")[0].replace(/\/+$/, "") || "/";
+  return roots.some((root) => p === root || p.startsWith(`${root}/`));
 }
 
 /**
- * Membangun struktur data sidebar lengkap sesuai keputusan perombakan Fase 4 Bagian 1.
- * Bagian Aset menjadi SATU tautan tunggal ke /aset.
+ * Menentukan apakah tautan Liabilitas di sidebar harus aktif.
+ * Aktif untuk semua rute /liabilitas/** dan rute lama /neraca/liabilitas.
  */
-export function buildSidebar(apiGroups: NavigationResponse["groups"] = []): SidebarStructure {
-  const liabilitasGroup = apiGroups.find((g) => g.key === "liabilitas");
-  const ekuitasGroup = apiGroups.find((g) => g.key === "ekuitas");
+export function isLiabilitasRouteActive(pathname: string): boolean {
+  return isUnderAny(pathname, ["/liabilitas", "/neraca/liabilitas"]);
+}
 
-  const buildItemsFromApi = (
-    items: { label: string; href: string }[] | undefined,
-    existingHrefs: Set<string>
-  ): NavItem[] => {
-    if (!items) return [];
-    const list: NavItem[] = [];
-    for (const item of items) {
-      if (existingHrefs.has(item.href)) continue;
-      existingHrefs.add(item.href);
-      const display = LABEL_DISPLAY_MAP[item.label] ?? item.label;
-      list.push({
-        label: display,
-        href: item.href,
-        title: item.label,
-      });
-    }
-    return list;
-  };
+/**
+ * Menentukan apakah tautan Ekuitas di sidebar harus aktif.
+ * Aktif untuk semua rute /ekuitas/** dan rute lama /neraca/ekuitas.
+ */
+export function isEkuitasRouteActive(pathname: string): boolean {
+  return isUnderAny(pathname, ["/ekuitas", "/neraca/ekuitas"]);
+}
 
-  const liabilitasHrefs = new Set<string>(["/liabilitas", "/neraca/liabilitas"]);
-  const liabilitasAccordion: NavAccordion = {
-    key: "liabilitas",
-    label: "Liabilitas",
-    items: [
-      {
-        label: "Daftar Hutang",
-        href: "/liabilitas",
-        title: "Daftar Hutang",
-      },
-      {
-        label: "Daftar Akun Liabilitas",
-        href: "/neraca/liabilitas",
-        title: "Daftar Akun Liabilitas",
-      },
-      ...buildItemsFromApi(liabilitasGroup?.items, liabilitasHrefs),
-    ],
-  };
-
-  const ekuitasHrefs = new Set<string>(["/neraca/ekuitas"]);
-  const ekuitasAccordion: NavAccordion = {
-    key: "ekuitas",
-    label: "Ekuitas",
-    items: [
-      {
-        label: "Daftar Akun Ekuitas",
-        href: "/neraca/ekuitas",
-        title: "Daftar Akun Ekuitas",
-      },
-      ...buildItemsFromApi(ekuitasGroup?.items, ekuitasHrefs),
-    ],
-  };
-
+/**
+ * Membangun struktur data sidebar lengkap sesuai keputusan perombakan Fase 4.
+ * Aset, Liabilitas, dan Ekuitas masing-masing menjadi SATU tautan tunggal.
+ */
+export function buildSidebar(): SidebarStructure {
   const groups: NavGroup[] = [
     {
       id: "dashboard",
@@ -204,8 +131,9 @@ export function buildSidebar(apiGroups: NavigationResponse["groups"] = []): Side
       title: "POSISI KEUANGAN",
       items: [
         { label: "Aset", href: "/aset" },
+        { label: "Liabilitas", href: "/liabilitas" },
+        { label: "Ekuitas", href: "/ekuitas" },
       ],
-      accordions: [liabilitasAccordion, ekuitasAccordion],
     },
   ];
 
@@ -218,16 +146,6 @@ export function buildSidebar(apiGroups: NavigationResponse["groups"] = []): Side
         if (!seenAll.has(item.href)) {
           seenAll.add(item.href);
           allLinks.push(item);
-        }
-      }
-    }
-    if (g.accordions) {
-      for (const acc of g.accordions) {
-        for (const item of acc.items) {
-          if (!seenAll.has(item.href)) {
-            seenAll.add(item.href);
-            allLinks.push(item);
-          }
         }
       }
     }
