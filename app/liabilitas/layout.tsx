@@ -1,10 +1,13 @@
-import React from "react";
+import React, { Suspense } from "react";
 import LiabilitasTabs from "./components/LiabilitasTabs";
+import LiabilitasTabsBar from "./components/LiabilitasTabsBar";
 
 export default function LiabilitasLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="space-y-6">
-      <LiabilitasTabs />
+      <Suspense fallback={<LiabilitasTabs />}>
+        <LiabilitasTabsBar />
+      </Suspense>
       {children}
     </div>
   );
