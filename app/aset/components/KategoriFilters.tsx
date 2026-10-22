@@ -70,7 +70,7 @@ export default function KategoriFilters({
                 month: e.target.value ? Number(e.target.value) : null,
               })
             }
-            className="field cursor-pointer pr-8 text-xs font-medium"
+            className="field appearance-none cursor-pointer pr-8 text-xs font-medium"
           >
             <option value="">Semua Bulan</option>
             {MONTH_NAMES.map((m, idx) => (
@@ -97,7 +97,7 @@ export default function KategoriFilters({
                 year: e.target.value ? Number(e.target.value) : null,
               })
             }
-            className="field cursor-pointer pr-8 text-xs font-medium"
+            className="field appearance-none cursor-pointer pr-8 text-xs font-medium"
           >
             <option value="">Semua Tahun</option>
             {YEARS.map((y) => (

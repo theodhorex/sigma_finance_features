@@ -1,3 +1,4 @@
+import { toneFromBorder } from "@/app/components/list/ListSummaryCards";
 import { formatRupiah } from "@/lib/format";
 import type { LiabilitasMeta } from "@/lib/types/liabilitas";
 
@@ -35,6 +36,7 @@ export default function LiabilitasSummaryCards({ meta }: Props) {
       {cards.map((c) => (
         <article
           key={c.title}
+          data-tone={toneFromBorder(c.border)}
           className={`flex min-w-0 flex-col rounded-[var(--radius-card)] border p-5 shadow-[var(--shadow-card)] ${c.border}`}
         >
           <div className="flex items-start justify-between gap-3">

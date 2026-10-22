@@ -102,7 +102,7 @@ export default function KasBerjalanFilters({
                   month: e.target.value ? Number(e.target.value) : null,
                 })
               }
-              className="field cursor-pointer pr-8 text-xs font-medium"
+              className="field appearance-none cursor-pointer pr-8 text-xs font-medium"
             >
               <option value="">Semua Bulan</option>
               {MONTH_NAMES.map((m, idx) => (
@@ -129,7 +129,7 @@ export default function KasBerjalanFilters({
                   year: e.target.value ? Number(e.target.value) : null,
                 })
               }
-              className="field cursor-pointer pr-8 text-xs font-medium"
+              className="field appearance-none cursor-pointer pr-8 text-xs font-medium"
             >
               <option value="">Semua Tahun</option>
               {YEARS.map((y) => (
@@ -153,7 +153,7 @@ export default function KasBerjalanFilters({
                 id="filter-kas-akun"
                 value={akun}
                 onChange={(e) => applyFilter({ akun: e.target.value })}
-                className="field cursor-pointer pr-8 text-xs font-medium truncate"
+                className="field appearance-none cursor-pointer pr-8 text-xs font-medium truncate"
               >
                 <option value="">Semua Akun / Bank</option>
                 {accounts.map((acc) => (

@@ -67,7 +67,7 @@ export function SummaryCard({
     .join(" ");
 
   return (
-    <article className={containerClasses}>
+    <article className={containerClasses} data-tone={tone}>
       <div className="flex items-start justify-between gap-3">
         <h3 className="text-sm leading-5 font-semibold text-fg">{title}</h3>
         {icon && (

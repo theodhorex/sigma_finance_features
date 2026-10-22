@@ -30,7 +30,7 @@ export default function ListFilterSelect({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`field cursor-pointer pr-8 text-xs ${value ? activeClass : ""}`}
+        className={`field appearance-none cursor-pointer pr-8 text-xs ${value ? activeClass : ""}`}
       >
         <option value="">{placeholder}</option>
         {options.map((item) => (

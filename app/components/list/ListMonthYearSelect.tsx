@@ -32,7 +32,7 @@ export default function ListMonthYearSelect({
           id={monthId}
           value={month}
           onChange={(e) => onMonthChange(Number(e.target.value))}
-          className="field cursor-pointer pr-8 text-xs font-medium"
+          className="field appearance-none cursor-pointer pr-8 text-xs font-medium"
         >
           {MONTH_NAMES.map((name, i) => (
             <option key={name} value={i + 1}>
@@ -53,7 +53,7 @@ export default function ListMonthYearSelect({
           id={yearId}
           value={year}
           onChange={(e) => onYearChange(Number(e.target.value))}
-          className="field cursor-pointer pr-8 text-xs font-medium"
+          className="field appearance-none cursor-pointer pr-8 text-xs font-medium"
         >
           {years.map((y) => (
             <option key={y} value={y}>

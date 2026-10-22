@@ -84,7 +84,7 @@ export function MonthYearPicker({
           aria-label={monthAccessibleLabel}
           value={selectedMonth}
           onChange={(event) => onPeriodChange(Number(event.target.value), selectedYear)}
-          className="field cursor-pointer pr-8 text-xs font-medium"
+          className="field appearance-none cursor-pointer pr-8 text-xs font-medium"
         >
           {monthOptions.map((name, index) => (
             <option key={name} value={index + 1}>
@@ -107,7 +107,7 @@ export function MonthYearPicker({
           aria-label={yearAccessibleLabel}
           value={selectedYear}
           onChange={(event) => onPeriodChange(selectedMonth, Number(event.target.value))}
-          className="field cursor-pointer pr-8 text-xs font-medium"
+          className="field appearance-none cursor-pointer pr-8 text-xs font-medium"
         >
           {years.map((year) => (
             <option key={year} value={year}>

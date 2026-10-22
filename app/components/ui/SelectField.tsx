@@ -57,7 +57,7 @@ export function SelectField({
         id={selectId}
         aria-label={accessibleLabel}
         disabled={disabled}
-        className={`field cursor-pointer pr-8 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+        className={`field appearance-none cursor-pointer pr-8 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
         {...selectProps}
       >
         {emptyOptionLabel !== undefined ? (

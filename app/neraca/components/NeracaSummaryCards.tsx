@@ -8,6 +8,12 @@ interface NeracaSummaryCardsProps {
   theme: PilarTheme;
 }
 
+const PILAR_BORDER = {
+  aset: "border-info/45 bg-info/[0.06]",
+  liabilitas: "border-warn/45 bg-warn/[0.06]",
+  ekuitas: "border-violet/45 bg-violet/[0.06]",
+} as const;
+
 export default function NeracaSummaryCards({
   total,
   activeCount,
@@ -20,14 +26,14 @@ export default function NeracaSummaryCards({
       amount: total,
       formattedAmount: formatNeracaSaldo(total),
       sub: `Akumulasi seluruh kategori aktif ${theme.label.toLowerCase()}`,
-      border: "border-line bg-surface",
+      border: PILAR_BORDER[theme.pilar],
       textCls: theme.accentColor,
     },
     {
       title: "Kategori Aktif",
       formattedAmount: `${activeCount} Kategori`,
       sub: "Kategori tujuan yang digunakan dalam mutasi dan pembukuan",
-      border: "border-line bg-surface",
+      border: "border-ok/45 bg-ok/[0.06]",
       textCls: "text-fg",
     },
     {
@@ -37,7 +43,7 @@ export default function NeracaSummaryCards({
         inactiveCount > 0
           ? "Kategori yang dinonaktifkan (arsip mutasi lama tetap tersimpan)"
           : "Tidak ada kategori nonaktif saat ini",
-      border: "border-line bg-surface",
+      border: inactiveCount > 0 ? "border-warn/45 bg-warn/[0.06]" : "border-line bg-surface",
       textCls: inactiveCount > 0 ? "text-warn" : "text-muted",
     },
   ];
