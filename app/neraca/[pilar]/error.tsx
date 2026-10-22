@@ -33,7 +33,7 @@ export default function NeracaError({
         <button
           type="button"
           onClick={() => reset()}
-          className="btn bg-accent hover:bg-accent/90 text-white text-xs cursor-pointer"
+          className="btn bg-btn hover:bg-btn/90 text-white text-xs cursor-pointer"
         >
           Coba Lagi
         </button>

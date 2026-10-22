@@ -54,7 +54,7 @@ export default function NeracaFilterBar({
         <button
           type="button"
           onClick={onAddClick}
-          className="btn bg-accent hover:bg-accent/90 text-white text-xs font-semibold flex items-center gap-1.5 w-full sm:w-auto justify-center"
+          className="btn bg-btn hover:bg-btn/90 text-white text-xs font-semibold flex items-center gap-1.5 w-full sm:w-auto justify-center"
         >
           <PlusIcon className="size-3.5" />
           <span>Tambah Kategori ({theme.label})</span>

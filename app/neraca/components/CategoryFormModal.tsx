@@ -248,7 +248,7 @@ function CategoryFormModalContent({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="btn bg-accent hover:bg-accent/90 text-white text-xs font-semibold"
+              className="btn bg-btn hover:bg-btn/90 text-white text-xs font-semibold"
             >
               {isSubmitting ? (
                 <>

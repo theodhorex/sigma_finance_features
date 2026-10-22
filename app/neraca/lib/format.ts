@@ -19,15 +19,15 @@ export function formatSaldoExplanation(saldo: number, saldoNormal: PosisiMutasi)
     return {
       isContra,
       label: isContra ? "Kontra (mengurangi aset/ekuitas)" : "Normal (Debit)",
-      badgeCls: isContra ? "bg-amber-500/15 text-amber-400" : "bg-blue-500/15 text-blue-400",
-      nominalCls: isContra ? "text-amber-400" : "text-fg",
+      badgeCls: isContra ? "bg-warn/15 text-warn" : "bg-info/15 text-info",
+      nominalCls: isContra ? "text-warn" : "text-fg",
     };
   } else {
     return {
       isContra,
       label: isContra ? "Kontra (mengurangi kewajiban/ekuitas)" : "Normal (Kredit)",
-      badgeCls: isContra ? "bg-amber-500/15 text-amber-400" : "bg-purple-500/15 text-purple-400",
-      nominalCls: isContra ? "text-amber-400" : "text-fg",
+      badgeCls: isContra ? "bg-warn/15 text-warn" : "bg-violet/15 text-violet",
+      nominalCls: isContra ? "text-warn" : "text-fg",
     };
   }
 }
@@ -48,8 +48,8 @@ export function getPilarTheme(pilar: PilarParam): PilarTheme {
         pilar: "aset",
         pilarEnum: "ASET" as NeracaKategori,
         label: "Aset",
-        accentColor: "text-blue-400",
-        badgeColor: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+        accentColor: "text-info",
+        badgeColor: "bg-info/10 text-info border-info/20",
         description: "Daftar kategori tujuan aset (kas, piutang, aset tetap) beserta saldo dan mutasi.",
       };
     case "liabilitas":
@@ -57,8 +57,8 @@ export function getPilarTheme(pilar: PilarParam): PilarTheme {
         pilar: "liabilitas",
         pilarEnum: "LIABILITAS" as NeracaKategori,
         label: "Liabilitas",
-        accentColor: "text-amber-400",
-        badgeColor: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+        accentColor: "text-warn",
+        badgeColor: "bg-warn/10 text-warn border-warn/20",
         description: "Daftar kategori tujuan liabilitas (kewajiban lancar, jangka panjang) beserta saldo.",
       };
     case "ekuitas":
@@ -66,8 +66,8 @@ export function getPilarTheme(pilar: PilarParam): PilarTheme {
         pilar: "ekuitas",
         pilarEnum: "EKUITAS" as NeracaKategori,
         label: "Ekuitas",
-        accentColor: "text-purple-400",
-        badgeColor: "bg-purple-500/10 text-purple-400 border-purple-500/20",
+        accentColor: "text-violet",
+        badgeColor: "bg-violet/10 text-violet border-violet/20",
         description: "Daftar kategori tujuan ekuitas (modal, laba ditahan, laba periode berjalan) beserta saldo.",
       };
   }

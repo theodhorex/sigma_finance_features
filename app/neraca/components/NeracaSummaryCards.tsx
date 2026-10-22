@@ -38,7 +38,7 @@ export default function NeracaSummaryCards({
           ? "Kategori yang dinonaktifkan (arsip mutasi lama tetap tersimpan)"
           : "Tidak ada kategori nonaktif saat ini",
       border: "border-line bg-surface",
-      textCls: inactiveCount > 0 ? "text-amber-400" : "text-muted",
+      textCls: inactiveCount > 0 ? "text-warn" : "text-muted",
     },
   ];
 

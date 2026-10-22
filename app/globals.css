@@ -29,10 +29,10 @@
 }
 
 :root.light {
-  --bg: #f3f5f9;
+  --bg: #f1f3fb; /* sedikit biru-ungu agar tidak terasa abu-abu polos */
   --surface: #ffffff;
-  --surface-2: #eef1f6;
-  --border: #d3d9e4;
+  --surface-2: #e8ecf9;
+  --border: #ccd5ea;
   --fg: #0f1522;
   --muted: #4b566b;
   --green: #047857;
@@ -41,12 +41,20 @@
   --purple: #6d28d9;
   --amber: #92400e;
   --orange: #c2410c;
-  --accent-btn: #6d28d9;
-  --pill-bg: #0f1522;
+  --accent-btn: #5b21b6;
+  --pill-bg: #5b21b6; /* pill aktif memakai warna aksen, bukan hitam */
   --pill-fg: #ffffff;
   --focus: #1d4ed8;
   --shadow-card: 0 1px 2px rgb(15 21 34 / 0.06), 0 6px 18px -10px rgb(15 21 34 / 0.18);
   color-scheme: light;
+}
+
+/* Tema terang: sidebar dan kepala halaman diberi rona aksen lembut agar tidak monokrom. */
+:root.light aside {
+  background: linear-gradient(180deg, #f7f5ff 0%, #ffffff 55%);
+}
+:root.light header {
+  background: color-mix(in srgb, #f1f3fb 88%, #ede9fe);
 }
 
 @theme inline {

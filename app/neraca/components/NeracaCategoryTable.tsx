@@ -100,7 +100,7 @@ export default function NeracaCategoryTable({
                     <div className="flex items-center gap-1.5 mt-0.5 sm:hidden">
                       <span className="text-[10px] text-muted font-mono">{item.saldoNormal}</span>
                       {item.isSistem && (
-                        <span className="text-[10px] text-blue-400 font-medium">· Sistem</span>
+                        <span className="text-[10px] text-info font-medium">· Sistem</span>
                       )}
                     </div>
                   </div>
@@ -113,7 +113,7 @@ export default function NeracaCategoryTable({
                   </span>
                   {explanation.isContra && (
                     <span
-                      className="block text-[10px] text-amber-400 font-sans"
+                      className="block text-[10px] text-warn font-sans"
                       title={explanation.label}
                     >
                       (Kontra)
@@ -137,7 +137,7 @@ export default function NeracaCategoryTable({
                 <td className="hidden lg:table-cell text-center">
                   {item.isSistem ? (
                     <span
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-info/10 text-info border border-info/20"
                       title="Kategori bawaan sistem yang tidak boleh dihapus atau dinonaktifkan"
                     >
                       <ShieldCheckIcon className="size-3" />
