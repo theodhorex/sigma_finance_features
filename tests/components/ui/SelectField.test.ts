@@ -35,7 +35,7 @@ describe("SelectField Component", () => {
       })
     );
 
-    expect(html).toContain('<option value="">Semua Akun</option>');
+    expect(html).toMatch(/<option value=""[^>]*>Semua Akun<\/option>/);
   });
 
   it("tidak merender opsi kosong jika emptyOptionLabel tidak disediakan", () => {

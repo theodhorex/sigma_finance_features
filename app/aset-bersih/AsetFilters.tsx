@@ -7,6 +7,7 @@ import ListSearchInput from "@/app/components/list/ListSearchInput";
 import { CloseIcon, DownloadIcon } from "@/app/components/list/icons";
 import { PostIcon } from "./AsetIcons";
 import PostingPenyusutanDialog from "./PostingPenyusutanDialog";
+import { Select } from "@/app/components/ui/Select";
 
 interface Props {
   year?: number;
@@ -75,7 +76,7 @@ export default function AsetFilters({
           <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
             {/* Filter Tahun Pembelian */}
             <div className="relative">
-              <select
+              <Select
                 id="filter-tahun-pembelian"
                 aria-label="Filter Tahun Pembelian"
                 value={year ?? ""}
@@ -91,7 +92,7 @@ export default function AsetFilters({
                     Tahun {y}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             {/* Pencarian Nama Aset dengan Auto-Suggest */}

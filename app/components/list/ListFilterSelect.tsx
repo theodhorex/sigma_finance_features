@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from "./icons";
+import { Select } from "@/app/components/ui/Select";
 
 export interface ListFilterSelectProps {
   id: string;
@@ -26,7 +26,7 @@ export default function ListFilterSelect({
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
-      <select
+      <Select
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -38,10 +38,7 @@ export default function ListFilterSelect({
             {item}
           </option>
         ))}
-      </select>
-      <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted">
-        <ChevronDownIcon />
-      </span>
+      </Select>
     </div>
   );
 }

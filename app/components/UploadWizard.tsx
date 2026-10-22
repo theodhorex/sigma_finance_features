@@ -9,6 +9,7 @@ import {
   ACUAN_HINT, UPLOAD_TYPES, acuanCards, buildTemplateCsv, isAcuanType, normalizeAcuan, validateFile,
   type RingkasanAcuan, type TipeUpload,
 } from "@/app/pencatatan/upload-helpers";
+import { Select } from "@/app/components/ui/Select";
 
 interface Galat { baris: number; pesan: string }
 interface Preview {
@@ -237,7 +238,7 @@ export default function UploadWizard() {
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-full sm:max-w-xs">
               <label htmlFor="tipe" className="block text-xs sm:text-sm font-medium">Tipe data</label>
-              <select
+              <Select
                 id="tipe"
                 value={type}
                 onChange={(e) => setType(e.target.value as TipeUpload)}
@@ -245,7 +246,7 @@ export default function UploadWizard() {
                 className="field mt-1.5"
               >
                 {UPLOAD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-              </select>
+              </Select>
             </div>
 
             <button type="button" onClick={unduhTemplate} className={`${btnGhost} min-h-[2.5rem]`}>

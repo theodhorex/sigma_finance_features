@@ -4,6 +4,7 @@
 // (components/FinancialChart.tsx): bar & line, sumbu Y "15.0jt", tooltip kustom, legend, tema gelap/terang
 // lewat variabel CSS (--green/--red/--muted/--border). Pemasukan hijau (garis solid), Pengeluaran merah
 // (garis putus-putus) agar tidak bergantung pada warna saja.
+import { useState } from "react";
 import {
   Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -33,9 +34,16 @@ function ChartTooltip({ active, payload, label }: TooltipContentProps) {
   );
 }
 
+/** Animasi dimatikan bila pengguna meminta gerak dikurangi. */
+function useAnimasiGrafik(): boolean {
+  const [animasi] = useState(() => typeof window === "undefined" || !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  return animasi;
+}
+
 const legendText = (v: string) => <span className="text-muted">{v}</span>;
 
 export default function FinancialChart({ data, kind }: { data: ChartResponse; kind: "bar" | "line" }) {
+  const animasi = useAnimasiGrafik();
   const common = (
     <>
       <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" strokeOpacity={0.7} vertical={false} />
@@ -50,15 +58,15 @@ export default function FinancialChart({ data, kind }: { data: ChartResponse; ki
         <BarChart data={data.points} barCategoryGap="30%" barGap={4}>
           {common}
           <Tooltip content={ChartTooltip} cursor={{ fill: "var(--border)", opacity: 0.3 }} />
-          <Bar dataKey="income" name="Pemasukan" fill={GREEN} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} />
-          <Bar dataKey="expense" name="Pengeluaran" fill={RED} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} />
+          <Bar dataKey="income" name="Pemasukan" fill={GREEN} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={animasi} animationDuration={900} animationEasing="ease-out" />
+          <Bar dataKey="expense" name="Pengeluaran" fill={RED} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={animasi} animationDuration={900} animationBegin={150} animationEasing="ease-out" />
         </BarChart>
       ) : (
         <LineChart data={data.points}>
           {common}
           <Tooltip content={ChartTooltip} />
-          <Line dataKey="income" name="Pemasukan" stroke={GREEN} strokeWidth={2} dot={false} activeDot={{ r: 5 }} isAnimationActive={false} />
-          <Line dataKey="expense" name="Pengeluaran" stroke={RED} strokeWidth={2} strokeDasharray="6 3" dot={false} activeDot={{ r: 5 }} isAnimationActive={false} />
+          <Line dataKey="income" name="Pemasukan" stroke={GREEN} strokeWidth={2} dot={false} activeDot={{ r: 5 }} isAnimationActive={animasi} animationDuration={1000} animationEasing="ease-out" />
+          <Line dataKey="expense" name="Pengeluaran" stroke={RED} strokeWidth={2} strokeDasharray="6 3" dot={false} activeDot={{ r: 5 }} isAnimationActive={animasi} animationDuration={1000} animationEasing="ease-out" />
         </LineChart>
       )}
     </ResponsiveContainer>

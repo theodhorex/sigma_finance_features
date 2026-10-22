@@ -309,6 +309,7 @@ body {
   /* Tabel: wrapper scroll (dengan bayangan hint di tepi) + header menempel */
   .table-wrap {
     overflow: auto;
+    padding-bottom: 0.5rem; /* baris terakhir tidak mepet tepi kartu */
     contain: paint; /* cegah konten tabel lebar ikut melebarkan halaman */
     max-height: 26rem;
     background:

@@ -43,10 +43,10 @@ export default function RecentUploads({ items }: { items: RecentUpload[] }) {
             <colgroup>
               <col />
               {COLS.map((c) => (
-                <col key={c.key} className="w-[6.5rem]" />
+                <col key={c.key} className="w-[6rem]" />
               ))}
-              <col className="w-[7rem]" />
-              <col className="w-[9.5rem]" />
+              <col className="w-[10.5rem]" />
+              <col className="w-[11.5rem]" />
             </colgroup>
             <thead>
               <tr>

@@ -6,6 +6,7 @@ import { INDONESIAN_MONTH_NAMES } from "./ui/MonthYearPicker";
 import { SegmentedControl } from "./ui/SegmentedControl";
 import { buildLaporanHtml } from "./pdf/buildLaporanHtml";
 import { fetchLaporanPdf } from "./pdf/fetchLaporanPdf";
+import { Select } from "@/app/components/ui/Select";
 
 export interface PdfButtonProps {
   month: number;
@@ -137,7 +138,7 @@ export function PdfButton({
           />
           <div className="flex gap-2">
             {mode === "bulan" && (
-              <select
+              <Select
                 aria-label="Pilih bulan"
                 value={pickedMonth}
                 onChange={(e) => setPickedMonth(Number(e.target.value))}
@@ -148,9 +149,9 @@ export function PdfButton({
                     {name}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
-            <select
+            <Select
               aria-label="Pilih tahun"
               value={pickedYear}
               onChange={(e) => setPickedYear(Number(e.target.value))}
@@ -161,7 +162,7 @@ export function PdfButton({
                   {y}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <p className="text-xs text-muted">
             {mode === "bulan"

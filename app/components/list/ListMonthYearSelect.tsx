@@ -1,5 +1,5 @@
 import { MONTH_NAMES } from "@/lib/format";
-import { ChevronDownIcon } from "./icons";
+import { Select } from "@/app/components/ui/Select";
 
 const DEFAULT_YEARS = Array.from({ length: 6 }, (_, i) => 2026 - i);
 
@@ -28,7 +28,7 @@ export default function ListMonthYearSelect({
         <label htmlFor={monthId} className="sr-only">
           Pilih Bulan
         </label>
-        <select
+        <Select
           id={monthId}
           value={month}
           onChange={(e) => onMonthChange(Number(e.target.value))}
@@ -39,17 +39,14 @@ export default function ListMonthYearSelect({
               {name}
             </option>
           ))}
-        </select>
-        <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted">
-          <ChevronDownIcon />
-        </span>
+        </Select>
       </div>
 
       <div className="relative min-w-[100px]">
         <label htmlFor={yearId} className="sr-only">
           Pilih Tahun
         </label>
-        <select
+        <Select
           id={yearId}
           value={year}
           onChange={(e) => onYearChange(Number(e.target.value))}
@@ -60,10 +57,7 @@ export default function ListMonthYearSelect({
               {y}
             </option>
           ))}
-        </select>
-        <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted">
-          <ChevronDownIcon />
-        </span>
+        </Select>
       </div>
     </>
   );

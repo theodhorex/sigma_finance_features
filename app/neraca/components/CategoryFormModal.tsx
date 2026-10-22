@@ -6,6 +6,7 @@ import type { KategoriItem, PilarParam } from "@/lib/types/neraca";
 import { validateCategoryForm } from "../lib/validation";
 import type { PilarTheme } from "../lib/format";
 import { AlertCircleIcon, SpinnerIcon, XCloseIcon } from "./NeracaIcons";
+import { Select } from "@/app/components/ui/Select";
 
 interface CategoryFormModalProps {
   isOpen: boolean;
@@ -199,7 +200,7 @@ function CategoryFormModalContent({
               <label htmlFor="kategori-saldo-normal" className="block text-xs font-medium text-fg mb-1.5">
                 Saldo Normal
               </label>
-              <select
+              <Select
                 id="kategori-saldo-normal"
                 value={saldoNormal}
                 onChange={(e) => setSaldoNormal(e.target.value as PosisiMutasi)}
@@ -208,7 +209,7 @@ function CategoryFormModalContent({
               >
                 <option value="DEBIT">DEBIT (Normal Aset)</option>
                 <option value="KREDIT">KREDIT (Normal Liabilitas/Ekuitas)</option>
-              </select>
+              </Select>
               {isEditing && (
                 <p className="text-[10px] text-muted mt-1">Saldo normal terkunci setelah dibuat.</p>
               )}

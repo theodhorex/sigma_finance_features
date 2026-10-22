@@ -10,6 +10,7 @@ import {
   SpinnerIcon,
   XCloseIcon,
 } from "./AsetIcons";
+import { Select } from "@/app/components/ui/Select";
 
 interface PostingPenyusutanDialogProps {
   isOpen: boolean;
@@ -150,7 +151,7 @@ function PostingPenyusutanContent({
                 <label htmlFor="posting-month" className="block text-xs font-medium text-fg mb-1">
                   Bulan
                 </label>
-                <select
+                <Select
                   id="posting-month"
                   value={month}
                   onChange={(e) => setMonth(Number(e.target.value))}
@@ -162,14 +163,14 @@ function PostingPenyusutanContent({
                       {m}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div>
                 <label htmlFor="posting-year" className="block text-xs font-medium text-fg mb-1">
                   Tahun
                 </label>
-                <select
+                <Select
                   id="posting-year"
                   value={year}
                   onChange={(e) => setYear(Number(e.target.value))}
@@ -181,7 +182,7 @@ function PostingPenyusutanContent({
                       {y}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
 

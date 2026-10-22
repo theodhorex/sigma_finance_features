@@ -9,6 +9,7 @@ import type {
   TipeUploadRule,
 } from "@/lib/types/rules";
 import { Plus, Pencil, CloseIcon, Spinner } from "./RuleIcons";
+import { Select } from "@/app/components/ui/Select";
 
 interface RuleFormProps {
   kategoriList: KategoriTujuanRef[];
@@ -278,7 +279,7 @@ export default function RuleForm({
             <label htmlFor="kategori-utama" className="block text-xs font-medium text-fg mb-1">
               4) Akun Neraca Utama (Kategori Tujuan) <span className="text-bad">*</span>
             </label>
-            <select
+            <Select
               id="kategori-utama"
               value={kategoriTujuanId}
               onChange={(e) => setRawKategoriTujuanId(e.target.value)}
@@ -289,7 +290,7 @@ export default function RuleForm({
                   {k.nama} ({k.kategoriNeraca})
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div>
@@ -312,7 +313,7 @@ export default function RuleForm({
           <label htmlFor="logika-perhitungan" className="block text-xs font-medium text-fg mb-1">
             5) Logika Perhitungan Neraca
           </label>
-          <select
+          <Select
             id="logika-perhitungan"
             value={logika}
             onChange={(e) => setLogika(e.target.value as LogikaRule)}
@@ -323,7 +324,7 @@ export default function RuleForm({
                 {l.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         {/* 6 & 7. Pilar & Kategori Terdampak (2 Sisi) */}
@@ -357,7 +358,7 @@ export default function RuleForm({
               <label htmlFor="kategori-terdampak" className="block text-xs font-medium text-fg mb-1">
                 7) Akun Neraca Terdampak <span className="text-bad">*</span>
               </label>
-              <select
+              <Select
                 id="kategori-terdampak"
                 value={kategoriTerdampakId}
                 onChange={(e) => setRawKategoriTerdampakId(e.target.value)}
@@ -372,7 +373,7 @@ export default function RuleForm({
                     </option>
                   ))
                 )}
-              </select>
+              </Select>
             </div>
           </div>
         )}

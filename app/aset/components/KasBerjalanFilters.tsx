@@ -4,7 +4,8 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MONTH_NAMES } from "@/lib/format";
 import ListSearchInput from "@/app/components/list/ListSearchInput";
-import { ChevronDownIcon, CloseIcon } from "@/app/components/list/icons";
+import { CloseIcon } from "@/app/components/list/icons";
+import { Select } from "@/app/components/ui/Select";
 
 const YEARS = Array.from({ length: 6 }, (_, i) => 2026 - i);
 
@@ -94,7 +95,7 @@ export default function KasBerjalanFilters({
             <label htmlFor="filter-kas-bulan" className="sr-only">
               Pilih Bulan
             </label>
-            <select
+            <Select
               id="filter-kas-bulan"
               value={month ?? ""}
               onChange={(e) =>
@@ -110,10 +111,7 @@ export default function KasBerjalanFilters({
                   {m}
                 </option>
               ))}
-            </select>
-            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted">
-              <ChevronDownIcon />
-            </span>
+            </Select>
           </div>
 
           {/* Filter Tahun */}
@@ -121,7 +119,7 @@ export default function KasBerjalanFilters({
             <label htmlFor="filter-kas-tahun" className="sr-only">
               Pilih Tahun
             </label>
-            <select
+            <Select
               id="filter-kas-tahun"
               value={year ?? ""}
               onChange={(e) =>
@@ -137,10 +135,7 @@ export default function KasBerjalanFilters({
                   Tahun {y}
                 </option>
               ))}
-            </select>
-            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted">
-              <ChevronDownIcon />
-            </span>
+            </Select>
           </div>
 
           {/* Filter Akun Kas / Bank */}
@@ -149,7 +144,7 @@ export default function KasBerjalanFilters({
               <label htmlFor="filter-kas-akun" className="sr-only">
                 Pilih Rekening
               </label>
-              <select
+              <Select
                 id="filter-kas-akun"
                 value={akun}
                 onChange={(e) => applyFilter({ akun: e.target.value })}
@@ -161,10 +156,7 @@ export default function KasBerjalanFilters({
                     {acc}
                   </option>
                 ))}
-              </select>
-              <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted">
-                <ChevronDownIcon />
-              </span>
+              </Select>
             </div>
           )}
 
