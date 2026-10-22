@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Download } from "./icons";
+import { INDONESIAN_MONTH_NAMES } from "./ui/MonthYearPicker";
+import { SegmentedControl } from "./ui/SegmentedControl";
 import { buildLaporanHtml } from "./pdf/buildLaporanHtml";
 import { fetchLaporanPdf } from "./pdf/fetchLaporanPdf";
 
@@ -11,12 +13,32 @@ export interface PdfButtonProps {
   className?: string;
 }
 
+type PdfMode = "bulan" | "tahun";
+
 export function PdfButton({
   month,
   year,
   className = "btn btn-ghost",
 }: PdfButtonProps) {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<PdfMode>("bulan");
+  const [pickedMonth, setPickedMonth] = useState(month);
+  const [pickedYear, setPickedYear] = useState(year);
   const [loading, setLoading] = useState(false);
+
+  const thisYear = new Date().getFullYear();
+  const years = Array.from(new Set([...Array.from({ length: 6 }, (_, i) => thisYear - 4 + i), year, pickedYear])).sort(
+    (a, b) => a - b
+  );
+
+  const toggleOpen = () => {
+    if (!open) {
+      // Selaraskan pilihan dengan periode yang sedang tampil di panel laporan
+      setPickedMonth(month);
+      setPickedYear(year);
+    }
+    setOpen(!open);
+  };
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleGenerate = async (e: React.MouseEvent) => {
@@ -46,7 +68,7 @@ export function PdfButton({
 
     setLoading(true);
     try {
-      const data = await fetchLaporanPdf(month, year);
+      const data = await fetchLaporanPdf(mode === "tahun" ? null : pickedMonth, pickedYear);
       const html = buildLaporanHtml(data);
 
       win.document.open();
@@ -69,7 +91,9 @@ export function PdfButton({
       <button
         type="button"
         title="Dokumen PDF: Portable Document Format"
-        onClick={handleGenerate}
+        onClick={toggleOpen}
+        aria-expanded={open}
+        aria-haspopup="dialog"
         disabled={loading}
         className={className}
       >
@@ -95,6 +119,68 @@ export function PdfButton({
           </>
         )}
       </button>
+
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Pilih periode laporan PDF"
+          className="absolute top-full right-0 z-20 mt-1.5 w-72 space-y-3 rounded-[var(--radius-ctl)] border border-line bg-surface p-3 shadow-lg"
+        >
+          <SegmentedControl<PdfMode>
+            accessibleLabel="Jenis periode laporan"
+            items={[
+              { value: "bulan", label: "Per Bulan" },
+              { value: "tahun", label: "Satu Tahun Penuh" },
+            ]}
+            selectedItem={mode}
+            onSelectionChange={setMode}
+          />
+          <div className="flex gap-2">
+            {mode === "bulan" && (
+              <select
+                aria-label="Pilih bulan"
+                value={pickedMonth}
+                onChange={(e) => setPickedMonth(Number(e.target.value))}
+                className="field cursor-pointer text-xs font-medium"
+              >
+                {INDONESIAN_MONTH_NAMES.map((name, i) => (
+                  <option key={name} value={i + 1}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <select
+              aria-label="Pilih tahun"
+              value={pickedYear}
+              onChange={(e) => setPickedYear(Number(e.target.value))}
+              className="field cursor-pointer text-xs font-medium"
+            >
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="text-xs text-muted">
+            {mode === "bulan"
+              ? `Laporan ${INDONESIAN_MONTH_NAMES[pickedMonth - 1]} ${pickedYear}.`
+              : `Laporan Januari sampai Desember ${pickedYear}; neraca per 31 Desember.`}
+          </p>
+          <button
+            type="button"
+            onClick={(e) => {
+              setOpen(false);
+              void handleGenerate(e);
+            }}
+            className="btn btn-primary w-full justify-center"
+          >
+            <Download className="size-4 shrink-0" />
+            <span>Cetak PDF</span>
+          </button>
+        </div>
+      )}
 
       {errorMessage && (
         <div

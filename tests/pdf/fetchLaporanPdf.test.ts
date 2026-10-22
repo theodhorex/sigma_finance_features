@@ -25,6 +25,13 @@ describe("fetchLaporanPdf", () => {
     expect(result).toEqual(mockData);
   });
 
+  it("memakai mode=tahun tanpa month bila bulan null", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchLaporanPdf(null, 2026);
+    expect(fetchMock).toHaveBeenCalledWith("/api/reports/pdf?mode=tahun&year=2026");
+  });
+
   it("melempar pesan error dari respons JSON bila HTTP tidak ok", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,

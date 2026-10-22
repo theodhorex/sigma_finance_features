@@ -2,20 +2,26 @@ import "server-only";
 import { MONTH_NAMES } from "@/lib/format";
 import type { LaporanPdfData } from "@/lib/types/laporan-pdf";
 import { hitungLabaRugi, hitungNeraca } from "@/lib/server/laporan";
-import { intParam } from "@/lib/server/params";
+import { ParamError, intParam } from "@/lib/server/params";
 
 export interface LaporanPdfParamsInput {
   month?: string | null;
   year?: string | null;
+  /** "bulan" (default) atau "tahun" (satu tahun penuh; month diabaikan). */
+  mode?: string | null;
 }
 
+export type LaporanPdfMode = "bulan" | "tahun";
+
 export interface ParsedLaporanPdfParams {
-  month: number;
+  mode: LaporanPdfMode;
+  month: number; // tetap terisi pada mode tahun, tetapi tidak dipakai
   year: number;
 }
 
 /** Format label bulan dan tahun periode laporan, misal "Oktober 2026". */
-export function formatPeriodeLabel(year: number, month: number): string {
+export function formatPeriodeLabel(year: number, month: number | null): string {
+  if (month === null) return `Tahun ${year} (Januari - Desember)`;
   if (month < 1 || month > 12) {
     throw new Error(`Bulan tidak valid: ${month}`);
   }
@@ -29,11 +35,15 @@ export function parseLaporanPdfParams(
 ): ParsedLaporanPdfParams {
   const month = intParam(params.month ?? null, "month", 1, 12, now.getMonth() + 1);
   const year = intParam(params.year ?? null, "year", 2000, 2100, now.getFullYear());
-  return { month, year };
+  const modeRaw = params.mode ?? "bulan";
+  if (modeRaw !== "bulan" && modeRaw !== "tahun") {
+    throw new ParamError('Parameter "mode" harus "bulan" atau "tahun".');
+  }
+  return { mode: modeRaw, month, year };
 }
 
 /** Mengambil data neraca & laba rugi konsolidasi terformat untuk Laporan PDF. */
-export async function buildLaporanPdf(year: number, month: number): Promise<LaporanPdfData> {
+export async function buildLaporanPdf(year: number, month: number | null): Promise<LaporanPdfData> {
   const [neraca, labaRugi] = await Promise.all([
     hitungNeraca(year, month),
     hitungLabaRugi(year, month, "all"),

@@ -56,8 +56,12 @@ function gabung(rows: Grup[], rate: number): { lines: ReportLine[]; total: numbe
   return { lines, total: lines.reduce((s, l) => s + l.amount, 0), count: lines.reduce((s, l) => s + (l.count ?? 0), 0) };
 }
 
-export async function hitungLabaRugi(year: number, month: number, entity: Entity): Promise<LabaRugi> {
-  const r = monthBounds(year, month);
+/** month 1-12 = satu bulan; null = satu tahun penuh (Januari sampai Desember). */
+const rentangPeriode = (year: number, month: number | null): Rentang =>
+  month === null ? yearBounds(year) : monthBounds(year, month);
+
+export async function hitungLabaRugi(year: number, month: number | null, entity: Entity): Promise<LabaRugi> {
+  const r = rentangPeriode(year, month);
   const [rate, pem, peng] = await Promise.all([
     getUsdIdrRate(),
     prisma.$queryRaw<Grup[]>(Prisma.sql`SELECT p.liniBisnis AS label, p.mataUang, COUNT(*) AS c, SUM(p.diterima) AS s FROM Pemasukan p WHERE ${kondisiPemasukan(r, entity)} GROUP BY p.liniBisnis, p.mataUang`),
@@ -83,13 +87,13 @@ export interface NeracaLaporan {
 interface SaldoRow { nama: string; pilar: Pilar; saldoNormal: Posisi; isSistem: number | boolean; d: unknown; k: unknown; dPre: unknown; kPre: unknown }
 
 /**
- * Neraca per akhir bulan, murni dari JurnalNeraca (saldo tiap KategoriTujuan menurut saldo normalnya).
+ * Neraca per akhir bulan (month = null: per akhir tahun, Laba Berjalan = laba setahun penuh), murni dari JurnalNeraca (saldo tiap KategoriTujuan menurut saldo normalnya).
  * Laba (Rugi) Berjalan dipecah di tampilan: yang tercatat sebelum awal bulan -> Laba Ditahan,
  * yang tercatat dalam bulan terpilih (s.d. akhir bulan) -> Laba (Rugi) Berjalan.
  * Neraca bersifat konsolidasi (tidak terpengaruh filter entity).
  */
-export async function hitungNeraca(year: number, month: number): Promise<NeracaLaporan> {
-  const r = monthBounds(year, month);
+export async function hitungNeraca(year: number, month: number | null): Promise<NeracaLaporan> {
+  const r = rentangPeriode(year, month);
   const rows = await prisma.$queryRaw<SaldoRow[]>(Prisma.sql`
     SELECT kt.nama, kt.kategoriNeraca AS pilar, kt.saldoNormal, kt.isSistem,
       COALESCE(SUM(CASE WHEN j.tanggal < ${r.end} AND j.posisi = 'DEBIT' THEN j.nominal END), 0) AS d,

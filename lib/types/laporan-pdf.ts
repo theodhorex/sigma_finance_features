@@ -1,9 +1,9 @@
 import type { ReportLine } from "@/lib/types/dashboard";
 
-/** Kontrak GET /api/reports/pdf?month=1-12&year=YYYY (JSON; PDF dibuat di klien lewat jendela cetak browser). */
+/** Kontrak GET /api/reports/pdf?mode=bulan|tahun&month=1-12&year=YYYY (JSON; PDF dibuat di klien lewat jendela cetak browser). */
 export interface LaporanPdfData {
   generatedAt: string; // ISO
-  period: { year: number; month: number; label: string }; // month 1-12, label mis. "Oktober 2026"
+  period: { year: number; month: number | null; label: string }; // month 1-12, atau null = satu tahun penuh; label mis. "Oktober 2026" / "Tahun 2026 (Januari - Desember)"
   neraca: {
     assets: ReportLine[];
     totalAssets: number;

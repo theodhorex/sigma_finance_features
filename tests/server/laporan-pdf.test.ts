@@ -36,6 +36,10 @@ describe("lib/server/laporan-pdf", () => {
       expect(formatPeriodeLabel(2024, 12)).toBe("Desember 2024");
     });
 
+    it("memberi label satu tahun penuh bila bulan null", () => {
+      expect(formatPeriodeLabel(2026, null)).toBe("Tahun 2026 (Januari - Desember)");
+    });
+
     it("melempar error jika bulan di luar 1-12", () => {
       expect(() => formatPeriodeLabel(2026, 0)).toThrow();
       expect(() => formatPeriodeLabel(2026, 13)).toThrow();
@@ -47,15 +51,20 @@ describe("lib/server/laporan-pdf", () => {
 
     it("menggunakan default bulan dan tahun sekarang bila kosong", () => {
       const res = parseLaporanPdfParams({ month: null, year: null }, fixedNow);
-      expect(res).toEqual({ month: 10, year: 2026 });
+      expect(res).toEqual({ mode: "bulan", month: 10, year: 2026 });
 
       const resEmpty = parseLaporanPdfParams({ month: "", year: "" }, fixedNow);
-      expect(resEmpty).toEqual({ month: 10, year: 2026 });
+      expect(resEmpty).toEqual({ mode: "bulan", month: 10, year: 2026 });
+    });
+
+    it("menerima mode tahun dan menolak mode tidak dikenal", () => {
+      expect(parseLaporanPdfParams({ mode: "tahun", year: "2025" }, fixedNow)).toMatchObject({ mode: "tahun", year: 2025 });
+      expect(() => parseLaporanPdfParams({ mode: "minggu" }, fixedNow)).toThrow(ParamError);
     });
 
     it("mem-parsing bulan dan tahun valid", () => {
       const res = parseLaporanPdfParams({ month: "5", year: "2025" }, fixedNow);
-      expect(res).toEqual({ month: 5, year: 2025 });
+      expect(res).toEqual({ mode: "bulan", month: 5, year: 2025 });
     });
 
     it("melempar ParamError bila month bukan angka bulat", () => {

@@ -4,8 +4,10 @@ import type { LaporanPdfData } from "@/lib/types/laporan-pdf";
  * Mengambil data Laporan Keuangan dari endpoint GET /api/reports/pdf.
  * Melempar Error dengan pesan ramah bila request gagal.
  */
-export async function fetchLaporanPdf(month: number, year: number): Promise<LaporanPdfData> {
-  const res = await fetch(`/api/reports/pdf?month=${month}&year=${year}`);
+export async function fetchLaporanPdf(month: number | null, year: number): Promise<LaporanPdfData> {
+  // month null = satu tahun penuh
+  const query = month === null ? `mode=tahun&year=${year}` : `month=${month}&year=${year}`;
+  const res = await fetch(`/api/reports/pdf?${query}`);
   if (!res.ok) {
     let errorDetail = "";
     try {
