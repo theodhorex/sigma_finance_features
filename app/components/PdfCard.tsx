@@ -91,7 +91,7 @@ export function PdfButton({
     <div className="relative inline-flex items-center">
       <button
         type="button"
-        title="Ekspor laporan Neraca + Laba Rugi siap cetak dalam format PDF"
+        title="Ekspor laporan Neraca + Laba Rugi siap cetak dalam format PDF (Portable Document Format)"
         onClick={toggleOpen}
         aria-expanded={open}
         aria-haspopup="dialog"

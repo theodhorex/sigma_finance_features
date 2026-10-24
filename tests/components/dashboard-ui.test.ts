@@ -92,6 +92,6 @@ describe("ReportPanel component", () => {
     expect(markup).toContain("Ekspor Neraca (CSV)");
     expect(markup).toContain("Buat PDF");
     expect(markup).toContain('title="Berkas CSV: nilai dipisahkan koma"');
-    expect(markup).toContain('title="Dokumen PDF: Portable Document Format"');
+    expect(markup).toContain('title="Ekspor laporan Neraca + Laba Rugi siap cetak dalam format PDF (Portable Document Format)"');
   });
 });
