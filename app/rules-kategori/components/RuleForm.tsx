@@ -1,19 +1,13 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import type {
-  KategoriTujuanRef,
-  LogikaRule,
-  PilarNeraca,
-  RuleDetail,
-  TipeUploadRule,
-} from "@/lib/types/rules";
+import type { KategoriTujuanRingkas, LogikaRule, PilarNeraca, RuleDetail, RuleDetailRingkas, TipeUploadRule } from "@/lib/types/rules";
 import { Plus, Pencil, CloseIcon, Spinner } from "./RuleIcons";
 import { Select } from "@/app/components/ui/Select";
 
 interface RuleFormProps {
-  kategoriList: KategoriTujuanRef[];
-  editingRule: RuleDetail | null;
+  kategoriList: KategoriTujuanRingkas[];
+  editingRule: RuleDetailRingkas | null;
   isOpen: boolean;
   onToggleOpen: () => void;
   onCancelEdit: () => void;

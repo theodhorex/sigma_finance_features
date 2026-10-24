@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { listKategoriTujuanOptions, listRulesAdmin } from "@/lib/server/rules-admin";
+import type { KategoriTujuanRingkas, RuleDetailRingkas } from "@/lib/types/rules";
 import RulesManager from "./components/RulesManager";
 
 export const metadata = {
@@ -26,6 +27,37 @@ async function RulesContent() {
     listKategoriTujuanOptions(prisma),
   ]);
 
+  // Pangkas field yang tidak dipakai UI (createdAt, updatedAt, saldoNormal, urutan, isActive pada ref kategori)
+  // sebelum melintasi batas server-ke-klien: berkurangi ukuran HTML/payload RSC tanpa mengubah tampilan maupun perilaku.
+  const rulesRingkas: RuleDetailRingkas[] = rules.map((r) => ({
+    id: r.id,
+    keyword: r.keyword,
+    type: r.type,
+    targetValue: r.targetValue,
+    kategoriTujuanId: r.kategoriTujuanId,
+    kategoriTujuan: {
+      id: r.kategoriTujuan.id,
+      nama: r.kategoriTujuan.nama,
+      kategoriNeraca: r.kategoriTujuan.kategoriNeraca,
+    },
+    logikaPerhitungan: r.logikaPerhitungan,
+    kategoriTujuanTerdampakId: r.kategoriTujuanTerdampakId,
+    kategoriTujuanTerdampak: r.kategoriTujuanTerdampak
+      ? {
+          id: r.kategoriTujuanTerdampak.id,
+          nama: r.kategoriTujuanTerdampak.nama,
+          kategoriNeraca: r.kategoriTujuanTerdampak.kategoriNeraca,
+        }
+      : null,
+    priority: r.priority,
+    isActive: r.isActive,
+  }));
+  const kategoriRingkas: KategoriTujuanRingkas[] = kategoriOptions.map((k) => ({
+    id: k.id,
+    nama: k.nama,
+    kategoriNeraca: k.kategoriNeraca,
+  }));
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-1">
@@ -35,7 +67,7 @@ async function RulesContent() {
         </p>
       </div>
 
-      <RulesManager initialRules={rules} kategoriOptions={kategoriOptions} />
+      <RulesManager initialRules={rulesRingkas} kategoriOptions={kategoriRingkas} />
     </div>
   );
 }

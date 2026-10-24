@@ -2,8 +2,9 @@
 
 import { useState, useMemo } from "react";
 import type {
-  KategoriTujuanRef,
+  KategoriTujuanRingkas,
   RuleDetail,
+  RuleDetailRingkas,
   TipeUploadRule,
 } from "@/lib/types/rules";
 import RuleForm from "./RuleForm";
@@ -11,20 +12,20 @@ import RuleTable from "./RuleTable";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
 
 interface RulesManagerProps {
-  initialRules: RuleDetail[];
-  kategoriOptions: KategoriTujuanRef[];
+  initialRules: RuleDetailRingkas[];
+  kategoriOptions: KategoriTujuanRingkas[];
 }
 
 export default function RulesManager({
   initialRules,
   kategoriOptions,
 }: RulesManagerProps) {
-  const [rules, setRules] = useState<RuleDetail[]>(initialRules);
+  const [rules, setRules] = useState<RuleDetailRingkas[]>(initialRules);
   const [filterType, setFilterType] = useState<TipeUploadRule | "ALL">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingRule, setEditingRule] = useState<RuleDetail | null>(null);
-  const [deletingRule, setDeletingRule] = useState<RuleDetail | null>(null);
+  const [editingRule, setEditingRule] = useState<RuleDetailRingkas | null>(null);
+  const [deletingRule, setDeletingRule] = useState<RuleDetailRingkas | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -65,7 +66,7 @@ export default function RulesManager({
     setIsFormOpen(false);
   };
 
-  const handleEdit = (rule: RuleDetail) => {
+  const handleEdit = (rule: RuleDetailRingkas) => {
     setEditingRule(rule);
     setIsFormOpen(true);
     setActionError(null);
@@ -73,7 +74,7 @@ export default function RulesManager({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleDeleteClick = (rule: RuleDetail) => {
+  const handleDeleteClick = (rule: RuleDetailRingkas) => {
     setDeletingRule(rule);
     setActionError(null);
   };
@@ -106,7 +107,7 @@ export default function RulesManager({
     }
   };
 
-  const handleToggleActive = async (rule: RuleDetail) => {
+  const handleToggleActive = async (rule: RuleDetailRingkas) => {
     setTogglingId(rule.id);
     setActionError(null);
 

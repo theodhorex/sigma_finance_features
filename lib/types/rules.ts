@@ -29,6 +29,29 @@ export interface RuleDetail {
   updatedAt: string;
 }
 
+/** Bentuk ringkas kategori tujuan: hanya field yang dipakai antarmuka (nama, pilar, id). */
+export interface KategoriTujuanRingkas {
+  id: string;
+  nama: string;
+  kategoriNeraca: PilarNeraca;
+}
+
+/** Bentuk ringkas aturan: properti server-ke-klien yang dipakai UI (tanpa createdAt/updatedAt/kolom kategori tak terpakai),
+ * agar muatan HTML dan payload RSC halaman /rules-kategori tidak membawa data yang tidak digunakan. */
+export interface RuleDetailRingkas {
+  id: string;
+  keyword: string;
+  type: TipeUploadRule;
+  targetValue: string;
+  kategoriTujuanId: string;
+  kategoriTujuan: KategoriTujuanRingkas;
+  logikaPerhitungan: LogikaRule;
+  kategoriTujuanTerdampakId: string | null;
+  kategoriTujuanTerdampak: KategoriTujuanRingkas | null;
+  priority: number;
+  isActive: boolean;
+}
+
 export interface RuleInputPayload {
   keyword: string;
   type: TipeUploadRule;

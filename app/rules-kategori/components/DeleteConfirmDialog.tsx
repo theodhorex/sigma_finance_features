@@ -1,10 +1,10 @@
 "use client";
 
 import { ConfirmationDialog } from "@/app/components/ui/ConfirmationDialog";
-import type { RuleDetail } from "@/lib/types/rules";
+import type { RuleDetailRingkas } from "@/lib/types/rules";
 
 interface DeleteConfirmDialogProps {
-  rule: RuleDetail | null;
+  rule: RuleDetailRingkas | null;
   isOpen: boolean;
   isDeleting: boolean;
   onConfirm: () => void;
