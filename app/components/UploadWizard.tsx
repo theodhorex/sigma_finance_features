@@ -300,7 +300,7 @@ export default function UploadWizard() {
           )}
 
           {/* Sticky action bar */}
-          <div className="sticky bottom-0 z-10 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 py-3 bg-surface/95 backdrop-blur-xs border-t border-line flex flex-wrap items-center gap-3 rounded-b-[var(--radius-card)]">
+          <div className="sticky bottom-0 z-10 -mx-5 -mb-5 px-5 py-3 bg-surface/95 backdrop-blur-xs border-t border-line flex flex-wrap items-center gap-3 rounded-b-[var(--radius-card)]">
             <button
               type="button"
               onClick={lihatPratinjau}
@@ -364,7 +364,7 @@ export default function UploadWizard() {
           <IssueList title="Baris duplikat (dilewati)" items={preview.duplicates} cls="text-warn" />
 
           {/* Sticky action bar */}
-          <div className="sticky bottom-0 z-10 mt-6 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 py-3 bg-surface/95 backdrop-blur-xs border-t border-line flex flex-wrap items-center justify-between gap-3 rounded-b-[var(--radius-card)]">
+          <div className="sticky bottom-0 z-10 mt-6 -mx-5 -mb-5 px-5 py-3 bg-surface/95 backdrop-blur-xs border-t border-line flex flex-wrap items-center justify-between gap-3 rounded-b-[var(--radius-card)]">
             <div className="flex flex-wrap items-center gap-3">
               <button type="button" onClick={simpan} disabled={preview.validRows === 0 || busy !== null} className={btnPrimary}>
                 {busy === "save" ? "Menyimpan…" : `Simpan ${preview.validRows.toLocaleString("id-ID")} baris`}
@@ -398,7 +398,7 @@ export default function UploadWizard() {
           <IssueList title="Baris duplikat (dilewati)" items={hasil.duplicates} cls="text-warn" />
 
           {/* Sticky action bar */}
-          <div className="sticky bottom-0 z-10 mt-6 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 py-3 bg-surface/95 backdrop-blur-xs border-t border-line flex flex-wrap items-center gap-3 rounded-b-[var(--radius-card)]">
+          <div className="sticky bottom-0 z-10 mt-6 -mx-5 -mb-5 px-5 py-3 bg-surface/95 backdrop-blur-xs border-t border-line flex flex-wrap items-center gap-3 rounded-b-[var(--radius-card)]">
             <Link href="/" className={btnPrimary}>Lihat dashboard</Link>
             <button type="button" onClick={ulang} className={btnGhost}>Unggah berkas lain</button>
           </div>
