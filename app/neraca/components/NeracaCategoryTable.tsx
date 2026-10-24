@@ -58,12 +58,12 @@ export default function NeracaCategoryTable({
       >
         <colgroup>
           <col className="w-auto min-w-0" />
-          <col className="w-[104px] sm:w-[140px]" />
+          <col className="w-[124px] sm:w-[140px]" />
           <col className="hidden w-[120px] sm:table-column" />
           <col className="hidden w-[80px] md:table-column" />
           <col className="hidden w-[105px] lg:table-column" />
-          <col className="w-[66px] sm:w-[85px]" />
-          <col className="w-[66px] sm:w-[85px]" />
+          <col className="w-[64px] sm:w-[85px]" />
+          <col className="w-[56px] sm:w-[85px]" />
         </colgroup>
         <thead>
           <tr>
@@ -72,8 +72,8 @@ export default function NeracaCategoryTable({
             <th scope="col" className="hidden sm:table-cell text-center">Saldo Normal</th>
             <th scope="col" className="hidden md:table-cell text-center">Urutan</th>
             <th scope="col" className="hidden lg:table-cell text-center">Tipe</th>
-            <th scope="col" className="text-center">Status</th>
-            <th scope="col" className="pr-4! sm:pr-5! text-center">Aksi</th>
+            <th scope="col" className="text-center max-sm:px-1">Status</th>
+            <th scope="col" className="pr-4! sm:pr-5! text-center max-sm:pl-1">Aksi</th>
           </tr>
         </thead>
         <tbody>
@@ -151,7 +151,7 @@ export default function NeracaCategoryTable({
                 </td>
 
                 {/* Status Aktif / Nonaktif */}
-                <td className="text-center">
+                <td className="text-center max-sm:overflow-visible max-sm:px-1">
                   {item.isActive ? (
                     <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-ok/15 text-ok">
                       Aktif
@@ -164,7 +164,7 @@ export default function NeracaCategoryTable({
                 </td>
 
                 {/* Aksi */}
-                <td className="pr-4! sm:pr-5! text-center">
+                <td className="pr-4! sm:pr-5! text-center max-sm:pl-1 max-sm:overflow-visible">
                   <div className="flex items-center justify-center gap-1">
                     {/* Tombol Ubah */}
                     {item.isSistem ? (

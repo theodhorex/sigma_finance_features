@@ -218,7 +218,7 @@ export default function RuleTable({
                     </td>
 
                     {/* 6. Toggle Aktif */}
-                    <td className="text-center w-14 sm:w-auto">
+                    <td className="text-center w-20 sm:w-auto max-sm:overflow-visible max-sm:px-1">
                       <button
                         type="button"
                         onClick={() => onToggleActive(rule)}
