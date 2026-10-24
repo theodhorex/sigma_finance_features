@@ -8,12 +8,12 @@ describe("SummaryCardGrid", () => {
     const markup = renderToStaticMarkup(
       createElement(
         SummaryCardGrid,
-        { accessibleLabel: "Ringkasan Dasbor" },
+        { accessibleLabel: "Ringkasan Dashboard" },
         createElement("div", null, "Kartu 1")
       )
     );
     expect(markup).toContain("<section");
-    expect(markup).toContain('aria-label="Ringkasan Dasbor"');
+    expect(markup).toContain('aria-label="Ringkasan Dashboard"');
     expect(markup).toContain("Kartu 1");
     expect(markup).toContain("grid-cols-1");
     expect(markup).toContain("xl:grid-cols-4");

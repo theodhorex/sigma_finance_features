@@ -45,13 +45,13 @@ export default function PeriodPicker({
 
   return (
     <section
-      aria-label="Pemilih periode dasbor"
+      aria-label="Pemilih periode Dashboard"
       aria-busy={isPending}
       className="card flex flex-wrap items-center justify-between gap-3 px-5 py-2.5"
     >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <p className="text-sm font-semibold text-fg">
-          Periode Dasbor:{" "}
+          Periode Dashboard:{" "}
           <span className="text-info">
             {MONTH_NAMES[month - 1]} {year}
           </span>
