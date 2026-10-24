@@ -1,6 +1,6 @@
 "use client";
 
-import type { RuleDetail, TipeUploadRule } from "@/lib/types/rules";
+import type { RuleDetailRingkas, TipeUploadRule } from "@/lib/types/rules";
 import { formatRuleSecondaryMeta } from "./rule-helpers";
 import {
   ArrowRightIcon,
@@ -11,14 +11,14 @@ import {
 } from "./RuleIcons";
 
 interface RuleTableProps {
-  rules: RuleDetail[];
+  rules: RuleDetailRingkas[];
   filterType: TipeUploadRule | "ALL";
   searchQuery: string;
   onFilterChange: (type: TipeUploadRule | "ALL") => void;
   onSearchChange: (q: string) => void;
-  onEdit: (rule: RuleDetail) => void;
-  onDeleteClick: (rule: RuleDetail) => void;
-  onToggleActive: (rule: RuleDetail) => void;
+  onEdit: (rule: RuleDetailRingkas) => void;
+  onDeleteClick: (rule: RuleDetailRingkas) => void;
+  onToggleActive: (rule: RuleDetailRingkas) => void;
   togglingId: string | null;
 }
 
@@ -119,7 +119,7 @@ export default function RuleTable({
                 <th scope="col" className="hidden sm:table-cell text-left">Logika Perhitungan</th>
                 <th scope="col" className="hidden sm:table-cell text-left">Akun Terdampak</th>
                 <th scope="col" className="num hidden sm:table-cell">Prio</th>
-                <th scope="col" className="text-center w-14 sm:w-auto">Aktif</th>
+                <th scope="col" className="text-center w-20 sm:w-auto">Aktif</th>
                 <th scope="col" className="text-center pr-4! w-16 sm:w-auto">Aksi</th>
               </tr>
             </thead>

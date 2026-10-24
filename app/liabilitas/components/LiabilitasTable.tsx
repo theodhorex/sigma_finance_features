@@ -81,9 +81,9 @@ export default function LiabilitasTable({ rows, periodLabel, onBayar }: Props) {
           <col className="hidden w-[7.5rem] min-[1440px]:table-column" />
           <col className="hidden w-[8rem] min-[1280px]:table-column" />
           <col className="hidden w-[8rem] min-[1280px]:table-column" />
-          <col className="w-[8rem]" />
+          <col className="w-[6.5rem] sm:w-[8rem]" />
           <col className="hidden w-[7.5rem] sm:table-column" />
-          <col className="w-[6.5rem]" />
+          <col className="w-[5.5rem] sm:w-[6.5rem]" />
         </colgroup>
         <thead>
           <tr>
@@ -112,12 +112,12 @@ export default function LiabilitasTable({ rows, periodLabel, onBayar }: Props) {
                 </td>
                 <th
                   scope="row"
-                  className="truncate pl-5! text-xs font-medium text-fg sm:pl-3!"
+                  className="truncate pl-5! text-xs font-medium text-fg max-sm:whitespace-normal max-sm:break-words sm:pl-3!"
                   title={`${r.nama}${r.catatan ? ` (${r.catatan})` : ""}`}
                 >
                   <span>{r.nama}</span>
                   {r.catatan && (
-                    <span className="block text-[10px] text-muted truncate">{r.catatan}</span>
+                    <span className="block text-[10px] text-muted max-sm:whitespace-normal sm:truncate">{r.catatan}</span>
                   )}
                 </th>
                 <td className="hidden truncate text-xs text-muted min-[1440px]:table-cell" title={r.kategori}>

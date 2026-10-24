@@ -58,12 +58,12 @@ export default function NeracaCategoryTable({
       >
         <colgroup>
           <col className="w-auto min-w-0" />
-          <col className="w-[110px] sm:w-[140px]" />
+          <col className="w-[104px] sm:w-[140px]" />
           <col className="hidden w-[120px] sm:table-column" />
           <col className="hidden w-[80px] md:table-column" />
           <col className="hidden w-[105px] lg:table-column" />
-          <col className="w-[75px] sm:w-[85px]" />
-          <col className="w-[75px] sm:w-[85px]" />
+          <col className="w-[66px] sm:w-[85px]" />
+          <col className="w-[66px] sm:w-[85px]" />
         </colgroup>
         <thead>
           <tr>
@@ -86,16 +86,16 @@ export default function NeracaCategoryTable({
                 {/* Nama Kategori */}
                 <th
                   scope="row"
-                  className="pl-4! sm:pl-5! truncate text-xs font-medium text-fg"
+                  className="pl-4! sm:pl-5! truncate text-xs font-medium text-fg max-sm:overflow-visible max-sm:whitespace-normal"
                 >
                   <div className="flex flex-col min-w-0">
                     <Link
                       href={detailHref}
-                      className="font-semibold text-fg hover:text-accent inline-flex items-center gap-1 truncate group transition-colors"
+                      className="font-semibold text-fg hover:text-accent inline-flex items-start gap-1 group transition-colors sm:items-center sm:truncate"
                       title={`Lihat rincian transaksi ${item.nama}`}
                     >
-                      <span className="truncate">{item.nama}</span>
-                      <ArrowUpRightIcon className="size-3 text-muted group-hover:text-accent shrink-0 transition-colors" />
+                      <span className="break-words sm:truncate">{item.nama}</span>
+                      <ArrowUpRightIcon className="mt-0.5 size-3 text-muted group-hover:text-accent shrink-0 transition-colors sm:mt-0" />
                     </Link>
                     <div className="flex items-center gap-1.5 mt-0.5 sm:hidden">
                       <span className="text-[10px] text-muted font-mono">{item.saldoNormal}</span>
