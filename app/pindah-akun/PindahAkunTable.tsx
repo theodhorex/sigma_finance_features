@@ -23,11 +23,11 @@ export default function PindahAkunTable({ rows, monthLabel }: Props) {
     >
       <thead>
         <tr>
-          <th scope="col" className="w-[5.5rem] pl-5!">Tanggal</th>
-          <th scope="col" className="pl-2">Akun Asal</th>
-          <th scope="col" className="w-[3rem] text-center">Arah</th>
-          <th scope="col" className="pl-2">Akun Tujuan</th>
-          <th scope="col" className="num w-[8.5rem] pr-5! xl:pr-3">Nominal Transfer</th>
+          <th scope="col" className="w-[6.5rem] pl-5!">Tanggal</th>
+          <th scope="col" className="pl-2"><span className="sm:hidden">Akun</span><span className="hidden sm:inline">Akun Asal</span></th>
+          <th scope="col" className="hidden w-[3rem] text-center sm:table-cell">Arah</th>
+          <th scope="col" className="hidden pl-2 sm:table-cell">Akun Tujuan</th>
+          <th scope="col" className="num w-[8.5rem] pr-5! xl:pr-3">Nominal<span className="hidden sm:inline"> Transfer</span></th>
           <th scope="col" className="hidden w-[11rem] pr-5! xl:table-cell">Catatan</th>
         </tr>
       </thead>
@@ -48,11 +48,23 @@ export default function PindahAkunTable({ rows, monthLabel }: Props) {
                     <span className="badge bg-warn/15 text-warn text-[10px] shrink-0">USD</span>
                   )}
                 </div>
+                <div className="mt-0.5 flex items-center gap-1 truncate text-muted sm:hidden">
+                  <ArrowRightIcon className="size-3 shrink-0 text-warn/80" />
+                  <span className="truncate">{r.keAkun}</span>
+                  {isUsdTujuan && (
+                    <span className="badge bg-warn/15 text-warn text-[10px] shrink-0">USD</span>
+                  )}
+                </div>
+                {r.catatan && (
+                  <span className="mt-0.5 block truncate text-[10px] font-normal text-muted sm:hidden" title={r.catatan}>
+                    {r.catatan}
+                  </span>
+                )}
               </td>
-              <td className="text-center text-muted">
+              <td className="hidden text-center text-muted sm:table-cell">
                 <ArrowRightIcon className="mx-auto size-3.5 text-warn/80" />
               </td>
-              <td className="text-xs font-medium text-fg pl-2">
+              <td className="hidden text-xs font-medium text-fg pl-2 sm:table-cell">
                 <div className="flex items-center gap-1.5 truncate">
                   <span className="truncate">{r.keAkun}</span>
                   {isUsdTujuan && (
