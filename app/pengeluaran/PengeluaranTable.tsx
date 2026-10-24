@@ -22,11 +22,11 @@ export default function PengeluaranTable({ rows, monthLabel }: Props) {
     >
       <thead>
         <tr>
-          <th scope="col" className="hidden w-[5.5rem] pl-5! sm:table-cell">Tanggal</th>
+          <th scope="col" className="hidden w-[6.5rem] pl-5! sm:table-cell">Tanggal</th>
           <th scope="col" className="pl-5! sm:pl-2">Nama Transaksi</th>
           <th scope="col" className="hidden w-[9.5rem] sm:table-cell">Kategori</th>
           <th scope="col" className="hidden w-[7.5rem] xl:table-cell">Sumber Akun</th>
-          <th scope="col" className="hidden w-[4.5rem] xl:table-cell">Mata Uang</th>
+          <th scope="col" className="hidden w-[6.5rem] xl:table-cell">Mata Uang</th>
           <th scope="col" className="num w-[8rem] pr-5! xl:pr-3">Nominal</th>
           <th scope="col" className="hidden w-[9.5rem] pr-5! xl:table-cell">Catatan</th>
         </tr>

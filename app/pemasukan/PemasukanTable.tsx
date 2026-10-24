@@ -28,7 +28,7 @@ export default function PemasukanTable({ rows, monthLabel }: Props) {
     >
       <thead>
         <tr>
-          <th scope="col" className="hidden w-[5.5rem] pl-5! sm:table-cell">Tanggal</th>
+          <th scope="col" className="hidden w-[6.5rem] pl-5! sm:table-cell">Tanggal</th>
           <th scope="col" className="pl-5! sm:pl-2">Keterangan</th>
           <th scope="col" className="hidden w-[7.5rem] xl:table-cell">Lini Bisnis</th>
           <th scope="col" className="hidden w-[6.5rem] xl:table-cell">Akun Tujuan</th>

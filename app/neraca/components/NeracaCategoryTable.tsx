@@ -59,9 +59,9 @@ export default function NeracaCategoryTable({
         <colgroup>
           <col className="w-auto min-w-0" />
           <col className="w-[110px] sm:w-[140px]" />
-          <col className="hidden w-[95px] sm:table-column" />
-          <col className="hidden w-[65px] md:table-column" />
-          <col className="hidden w-[85px] lg:table-column" />
+          <col className="hidden w-[120px] sm:table-column" />
+          <col className="hidden w-[80px] md:table-column" />
+          <col className="hidden w-[105px] lg:table-column" />
           <col className="w-[75px] sm:w-[85px]" />
           <col className="w-[75px] sm:w-[85px]" />
         </colgroup>
