@@ -1,0 +1,8 @@
+﻿Tanggal,Keterangan,No Referensi,Lini Bisnis,Akun Tujuan,Mata Uang,Project,Total,Diterima,Status,Jumlah Pembayaran,Catatan
+01/11/2026,Baris valid sebagai kontrol,DUM2-ERR-001,[Robotics] Online,BNI,IDR,,500000,500000,LUNAS,1,
+30/02/2026,Tanggal tidak ada (30 Februari),DUM2-ERR-002,[Robotics] Online,BNI,IDR,,100000,100000,LUNAS,1,
+04/11/2026,,DUM2-ERR-003,[Robotics] Online,BNI,IDR,,100000,100000,LUNAS,1,Keterangan kosong
+05/11/2026,Total nol,DUM2-ERR-004,[Robotics] Online,BNI,IDR,,0,0,LUNAS,1,
+06/11/2026,Total bukan angka,DUM2-ERR-005,[Robotics] Online,BNI,IDR,,abc,0,LUNAS,1,
+07/11/2026,Mata uang salah,DUM2-ERR-006,[Robotics] Online,BNI,RUPIAH,,100000,100000,LUNAS,1,
+Total,,,,,,,600000,600000,,,Baris ringkasan: dilewati

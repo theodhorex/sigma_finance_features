@@ -1,0 +1,7 @@
+﻿Tanggal,Dari Akun,Mata Uang Asal,Ke Akun,Mata Uang Tujuan,Nominal,Nominal Tujuan,Catatan
+03/11/2026,BNI,IDR,BCA,IDR,12000000,,Pindah dana operasional
+07/11/2026,Mandiri,IDR,BNI,IDR,8000000,,Konsolidasi saldo
+10/11/2026,Brangkas Cash IKN,IDR,BCA,IDR,2500000,,Setor tunai
+13/11/2026,BCA,IDR,Laci Toko ICHIBOT Store,IDR,2000000,,Kas kecil toko
+16/11/2026,Paypal,USD,BNI,IDR,400,7300000,Tarik Paypal: kurs berbeda dari kurs terkunci (uji selisih kurs)
+20/11/2026,BNI,IDR,Mandiri,IDR,4500000,,Siapkan dana gaji

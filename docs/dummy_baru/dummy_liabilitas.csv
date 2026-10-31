@@ -1,0 +1,6 @@
+﻿Tanggal,Nama,Kategori,Pihak Pemberi,No Referensi,Jatuh Tempo,Nominal,Terbayar,Bunga Persen,Mata Uang,Status,Catatan
+02/11/2026,Hutang Pembelian Sensor LiDAR,Hutang Usaha,PT Optik Presisi Indonesia,DUM2-LIA-001,31/12/2026,18500000,0,,IDR,BELUM_LUNAS,Faktur INV-2026-1102
+06/11/2026,Pengadaan PCB 6-Layer batch November,Hutang Usaha,PCBWay,DUM2-LIA-002,20/01/2027,12800000,5000000,,IDR,SEBAGIAN,DP 5jt sudah ditransfer
+09/11/2026,Tagihan listrik dan internet workshop November,Hutang Operasional,PLN & Indihome Bisnis,DUM2-LIA-003,20/11/2026,2600000,2600000,,IDR,LUNAS,Sudah dibayar
+11/11/2026,Kredit usaha rakyat modal alat produksi,Hutang Bank,Bank BRI,DUM2-LIA-004,11/11/2027,75000000,0,8.25,IDR,BELUM_LUNAS,"Tenor 12 bulan, bunga 8,25% per tahun"
+14/11/2026,PPN masa Oktober,Hutang Pajak,Kantor Pajak Pratama,DUM2-LIA-005,30/11/2026,4200000,0,,IDR,BELUM_LUNAS,

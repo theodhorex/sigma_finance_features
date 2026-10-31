@@ -1,0 +1,12 @@
+﻿Tanggal,Nama,No Referensi,Kategori,Sumber Akun,Mata Uang,Project,Nominal,Catatan
+01/11/2026,Arduino Uno R3 x 25 pcs,DUM2-PNG-001,Bahan & Material Produksi,Shopee Pay (087763484384),IDR,,3250000,Stok produksi kit
+02/11/2026,Filamen PETG 1kg x 8 roll,DUM2-PNG-002,Bahan & Material Produksi,BNI,IDR,,2160000,
+04/11/2026,Gaji teknisi produksi November,DUM2-PNG-003,Gaji & Honor,BNI,IDR,,6500000,
+06/11/2026,Iklan Shopee Ads Ichibot Robotics,DUM2-PNG-004,Biaya Pemasaran Robotics,Mandiri,IDR,,1800000,Ads kampanye 11.11
+08/11/2026,Bensin kurir antar paket,DUM2-PNG-005,Biaya Pengiriman Robotics,Brangkas Cash IKN,IDR,,175000,
+10/11/2026,Grab ke lokasi instalasi PT Garuda Pack,DUM2-PNG-006,Biaya Perjalanan Project,Brangkas Cash IKN,IDR,Lengan Robot GP,210000,
+12/11/2026,Hotel 3 malam pemasangan di lokasi klien,DUM2-PNG-007,Biaya Perjalanan Project,BNI,IDR,Lengan Robot GP,2100000,
+14/11/2026,Beli lakban dan plastik bubble wrap,DUM2-PNG-008,Bahan Habis Pakai Store,Laci Toko ICHIBOT Store,IDR,,320000,Tidak ada keyword rule: uji tanpa kategori otomatis
+16/11/2026,Servo SG90 x 50 pcs,DUM2-PNG-009,Part Ichibot Store (Persediaan Barang Dagang),Shopee Pay (087763484384),IDR,,1250000,
+17/11/2026,Pembelian Alat pemotong laser CO2 40W,DUM2-PNG-010,Aset Peralatan,BNI,IDR,,18500000,"Beli alat, bukan biaya: otomatis jadi aset Belum Lengkap"
+19/11/2026,Langganan hosting dan domain (USD),DUM2-PNG-011,Biaya Operasional Robotics,Paypal,USD,,48,Dibayar via Paypal

@@ -1,0 +1,7 @@
+﻿Nama Aset,Kode,No Seri,Spesifikasi,Lokasi,Supplier,Harga Beli,Keterangan,Tahun Pembelian,Umur Ekonomis (Tahun),Nilai Residu,Image URL
+Laptop ASUS Zenbook 14,AST-DUM2-001,SN-ZB14-0101,"Core Ultra 7, RAM 32GB, SSD 1TB",Kantor,ASUS Store Official,21500000,Dipakai tim desain,03/11/2026,4,2000000,
+Mesin CNC Router 3018 Pro,AST-DUM2-002,SN-CNC-3018-0009,Area kerja 300x180 mm,Workshop,Tokopedia CNC Indo,7800000,Pembuatan PCB prototipe,06/11/2026,5,700000,
+Logic Analyzer Saleae Logic Pro 16,AST-DUM2-003,SN-SL-16-0003,16 channel 500MS/s,Lab Riset,Saleae Distributor ID,14200000,Debug protokol,08/11/2026,8,1000000,https://contoh.id/gambar/logic-analyzer.png
+Rak penyimpanan komponen x 4,AST-DUM2-004,,"Besi, 5 susun, 90x40x180 cm",Gudang,CV Rak Industri,6400000,,10/11/2026,10,0,
+Hot Air Rework Station Quick 861DW,AST-DUM2-005,SN-QK-861-0021,1000W digital,Workshop,Quick Official ID,3300000,,12/11/2026,5,300000,
+Kamera DSLR Canon EOS 90D,AST-DUM2-006,,32.5MP + lensa 18-135mm,Studio Konten,Canon Store,19800000,Data belum lengkap: tanpa umur ekonomis (uji status Belum Lengkap),14/11/2026,,,
