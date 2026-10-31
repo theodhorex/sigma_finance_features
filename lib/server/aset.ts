@@ -400,6 +400,9 @@ export function validateAndDetectChanges(
   ): string | null => {
     if (inputVal === undefined) return current[key];
     const normalized = inputVal ? String(inputVal).trim() : null;
+    if (key === "imageUrl" && normalized && !/^https?:\/\//i.test(normalized)) {
+      throw new AsetError("URL gambar harus diawali http:// atau https://.", 400);
+    }
     if (normalized !== current[key]) {
       changes[key] = { from: current[key], to: normalized };
     }

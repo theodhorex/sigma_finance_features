@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AsetError, getAsetById, updateAset } from "@/lib/server/aset";
-import type { UpdateAsetInput } from "@/lib/types/aset";
+import { parseUpdateAsetBody } from "@/lib/server/aset-input";
 
 // GET /api/aset/[id]
 export async function GET(
@@ -45,27 +45,13 @@ export async function PATCH(
       return NextResponse.json({ error: "Format request body tidak valid." }, { status: 400 });
     }
 
-    if (!body || typeof body !== "object") {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "Request body harus berupa JSON objek." }, { status: 400 });
     }
 
     const payload = body as Record<string, unknown>;
 
-    const input: UpdateAsetInput = {
-      namaAset: typeof payload.namaAset === "string" ? payload.namaAset : undefined,
-      kode: payload.kode !== undefined ? (payload.kode === null ? null : String(payload.kode)) : undefined,
-      noSeri: payload.noSeri !== undefined ? (payload.noSeri === null ? null : String(payload.noSeri)) : undefined,
-      spesifikasi: payload.spesifikasi !== undefined ? (payload.spesifikasi === null ? null : String(payload.spesifikasi)) : undefined,
-      lokasi: payload.lokasi !== undefined ? (payload.lokasi === null ? null : String(payload.lokasi)) : undefined,
-      supplier: payload.supplier !== undefined ? (payload.supplier === null ? null : String(payload.supplier)) : undefined,
-      hargaBeli: payload.hargaBeli !== undefined && payload.hargaBeli !== null ? Number(payload.hargaBeli) : undefined,
-      tahunPembelian: payload.tahunPembelian !== undefined ? (payload.tahunPembelian === null ? null : String(payload.tahunPembelian)) : undefined,
-      umurEkonomisThn: payload.umurEkonomisThn !== undefined ? (payload.umurEkonomisThn === null || payload.umurEkonomisThn === "" ? null : Number(payload.umurEkonomisThn)) : undefined,
-      nilaiResidu: payload.nilaiResidu !== undefined ? (payload.nilaiResidu === null || payload.nilaiResidu === "" ? null : Number(payload.nilaiResidu)) : undefined,
-      keterangan: payload.keterangan !== undefined ? (payload.keterangan === null ? null : String(payload.keterangan)) : undefined,
-      imageUrl: payload.imageUrl !== undefined ? (payload.imageUrl === null ? null : String(payload.imageUrl)) : undefined,
-      catatanEdit: typeof payload.catatanEdit === "string" ? payload.catatanEdit : undefined,
-    };
+    const input = parseUpdateAsetBody(payload);
 
     const updated = await updateAset(id, input);
 
