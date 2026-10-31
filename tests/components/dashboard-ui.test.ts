@@ -66,6 +66,12 @@ describe("RecentUploads component", () => {
     expect(markup).toContain("Berhasil diproses");
     expect(markup).not.toContain(">PROCESSED<");
   });
+
+  it("makes each file name a button that opens the upload detail", () => {
+    const markup = renderToStaticMarkup(createElement(RecentUploads, { items: dummyData.recentUploads }));
+    expect(markup).toContain("Lihat isi unggahan transaksi.csv");
+    expect(markup).not.toContain("Detail unggahan");
+  });
 });
 
 describe("TopExpenseCategories component", () => {
