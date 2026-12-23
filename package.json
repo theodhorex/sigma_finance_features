@@ -1,40 +1,37 @@
 {
-  "name": "sigma_finance_feature",
+  "name": "sigma_finance_v3",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -H 127.0.0.1 -p 3002",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 127.0.0.1 -p 3002",
     "lint": "eslint",
-    "db:seed": "tsx prisma/seed.ts",
-    "db:import-legacy": "tsx scripts/import-legacy.ts",
-    "test": "vitest run",
-    "db:verify": "tsx scripts/verify-db.ts"
+    "postinstall": "prisma skills sync || exit 0",
+    "uji": "tsx scripts/uji-skenario.ts"
   },
   "dependencies": {
-    "@prisma/adapter-mariadb": "7.10.1",
-    "@prisma/client": "7.10.1",
-    "next": "16.4.2",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "recharts": "^3.10.1",
-    "server-only": "0.0.1",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+    "@prisma/adapter-mariadb": "^7.10.0",
+    "@prisma/client": "^7.10.0",
+    "next": "16.3.5",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
-    "@tailwindcss/turbopack": "^4",
+    "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "dotenv": "^18.0.8",
+    "dotenv": "^18.0.0",
+    "dotenv-cli": "^11.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.4.2",
-    "prisma": "7.10.1",
+    "eslint-config-next": "16.3.5",
+    "prisma": "^7.10.0",
     "tailwindcss": "^4",
-    "tsx": "4.23.15",
-    "typescript": "^5",
-    "vitest": "5.0.5"
+    "ts-node": "^10.9.2",
+    "tsx": "^4.23.13",
+    "typescript": "^5"
   },
-  "packageManager": "pnpm@12.11.2"
+  "packageManager": "pnpm@10.33.3"
 }

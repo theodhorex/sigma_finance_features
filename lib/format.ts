@@ -1,57 +1,28 @@
-export const MONTH_NAMES = [
-  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
-] as const;
+const duaDesimal = new Intl.NumberFormat("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** 428002037 -> "Rp 428.002.037"; negatif -> "-Rp 1.000". */
-export function formatRupiah(value: number): string {
-  const rounded = Math.round(value);
-  const digits = Math.abs(rounded).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return `${rounded < 0 ? "-" : ""}Rp ${digits}`;
+/** 1234567.5 -> "1.234.567,50"; nol -> "-" */
+export function rupiah(n: number): string {
+  return Math.abs(n) < 0.005 ? "-" : duaDesimal.format(n);
 }
 
-/** Angka ringkas untuk sumbu grafik: 15000000 -> "15.0jt". */
-export function formatCompactJt(value: number): string {
-  return `${(value / 1_000_000).toFixed(1)}jt`;
+/** Membaca angka yang diketik: "1.234.567,50", "1234567.5", "Rp 1.000" -> number. Tidak valid -> NaN. */
+export function parseAngka(nilai: unknown): number {
+  if (typeof nilai === "number") return nilai;
+  let s = String(nilai ?? "").replace(/rp|\s/gi, "");
+  if (s === "") return NaN;
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
 }
 
-/** ISO -> "20 Okt 2026, 14.30" (WIB). */
-export function formatDateTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Jakarta",
-  }).format(d);
+const bentukInput = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
+/** Angka untuk kolom isian: 179083174.95 -> "179.083.174,95" (tanpa "-" untuk nol). */
+export function angkaInput(n: number): string {
+  return bentukInput.format(n);
 }
 
-/** ISO atau Date -> "18 Okt 2026" (WIB). */
-export function formatDate(isoOrDate: string | Date): string {
-  const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
-  if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "Asia/Jakarta",
-  }).format(d);
+const tanpaDesimal = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
+/** 1234567.8 -> "Rp 1.234.568" */
+export function rpBulat(n: number): string {
+  return `Rp ${tanpaDesimal.format(Math.round(n))}`;
 }
-
-/** Format angka USD: 3231.5 -> "USD 3,231.50" atau "USD 3,231". */
-export function formatUsd(value: number): string {
-  return `USD ${new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(value)}`;
-}
-
-/** Format nominal sesuai mata uang: IDR -> "Rp 1.000", USD -> "USD 1,000". */
-export function formatCurrency(value: number, currency: string = "IDR"): string {
-  if (currency.toUpperCase() === "USD") return formatUsd(value);
-  return formatRupiah(value);
-}
-

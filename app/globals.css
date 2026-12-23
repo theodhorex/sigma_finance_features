@@ -1,433 +1,206 @@
 @import "tailwindcss";
 
-/* Dark navy adalah tema default; kelas .light pada <html> mengaktifkan tema terang.
-   Semua warna/radius/bayangan komponen berasal dari token di bawah. */
 :root {
-  --bg: #0a0f1a;
-  --surface: #0f1522;
-  --surface-2: #162033;
-  --border: #25314a;
-  --fg: #f1f4f9;
-  --muted: #a7b1c5; /* >= 7:1 di atas --surface */
-  --green: #34d399;
-  --red: #f87171;
-  --blue: #60a5fa;
-  --purple: #a78bfa;
-  --amber: #fbbf24;
-  --orange: #fb923c;
-  --accent-btn: #7c3aed;
-  --accent-btn-fg: #ffffff;
-  --pill-bg: #ffffff; /* pill aktif (sidebar, tab, segmen) */
-  --pill-fg: #0a0f1a;
-  --focus: #7db4ff;
-
-  --radius-card: 14px;
-  --radius-ctl: 10px;
-  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.55);
-  --row-h: 3rem;
-  color-scheme: dark;
+  --background: #f4f6fa;
+  --foreground: #0f172a;
 }
-
-:root.light {
-  --bg: #f1f3fb; /* sedikit biru-ungu agar tidak terasa abu-abu polos */
-  --surface: #ffffff;
-  --surface-2: #e8ecf9;
-  --border: #ccd5ea;
-  --fg: #0f1522;
-  --muted: #4b566b;
-  --green: #047857;
-  --red: #b91c1c;
-  --blue: #1d4ed8;
-  --purple: #6d28d9;
-  --amber: #92400e;
-  --orange: #c2410c;
-  --accent-btn: #5b21b6;
-  --pill-bg: #5b21b6; /* pill aktif memakai warna aksen, bukan hitam */
-  --pill-fg: #ffffff;
-  --focus: #1d4ed8;
-  --shadow-card: 0 1px 2px rgb(15 21 34 / 0.06), 0 6px 18px -10px rgb(15 21 34 / 0.18);
-  color-scheme: light;
-}
-
-/* Tema terang berwarna: setiap pos akuntansi punya satu rona (--pilar) yang dipakai konsisten
-   di sidebar, tab, tombol, kepala halaman, dan tabel. Atribut data-pilar dipasang di AppShell
-   (rona halaman) dan di tiap tautan sidebar (rona tautannya sendiri). Tema gelap tidak terpengaruh. */
-[data-pilar="umum"] { --pilar: #4f46e5; }
-[data-pilar="pemasukan"] { --pilar: #047857; }
-[data-pilar="pengeluaran"] { --pilar: #be123c; }
-[data-pilar="pindah"] { --pilar: #0e7490; }
-[data-pilar="aset"] { --pilar: #1d4ed8; }
-[data-pilar="liabilitas"] { --pilar: #c2410c; }
-[data-pilar="ekuitas"] { --pilar: #6d28d9; }
-
-.pilar-dot {
-  display: none;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 0.125rem;
-  background: var(--pilar);
-}
-:root.light .pilar-dot { display: inline-block; }
-:root.light [aria-current="page"] .pilar-dot { background: #fff; }
-
-:root.light [data-pilar] {
-  --pill-bg: var(--pilar);
-  --accent-btn: var(--pilar);
-  --focus: var(--pilar);
-  --glow: color-mix(in srgb, var(--pilar) 55%, transparent);
-}
-
-/* Kanvas bersih, kartu putih tanpa garis tebal, bayangan lembut berwarna; warna jenuh hanya untuk hal yang aktif atau penting. */
-:root.light body,
-:root.light div[data-pilar] { background: #f4f5fb; }
-:root.light aside {
-  background: #fff;
-  border-color: #eceef7;
-}
-:root.light header {
-  background: #f4f5fb;
-  border-bottom: 0;
-}
-:root.light header h1 { color: #141a33; }
-:root.light nav a[data-pilar]:not([aria-current="page"]) svg { color: var(--pilar); }
-:root.light nav a[data-pilar]:not([aria-current="page"]):hover {
-  background: color-mix(in srgb, var(--pilar) 10%, #fff);
-  color: var(--fg);
-}
-:root.light nav a[aria-current="page"],
-:root.light .seg-item[aria-pressed="true"],
-:root.light .seg-item[aria-selected="true"],
-:root.light .seg-item[aria-current="page"],
-:root.light .btn-primary {
-  box-shadow: 0 8px 18px -8px var(--glow, rgb(79 70 229 / 0.55));
-}
-:root.light .card {
-  border-color: #eceef7;
-  box-shadow: 0 14px 34px -18px rgb(60 60 140 / 0.28);
-}
-:root.light .card-head {
-  background: transparent;
-  border-bottom-color: #eef0f8;
-}
-:root.light .seg { background: #eceefa; }
-:root.light .seg-item:hover:not([aria-pressed="true"]):not([aria-selected="true"]):not([aria-current="page"]) {
-  background: rgb(255 255 255 / 0.7);
-}
-:root.light .tbl thead th {
-  background: #f7f8fd;
-  color: #5a6482;
-}
-:root.light .tbl tbody tr:hover > * { background: #f6f7fd; }
-:root.light .field {
-  background: #fff;
-  border-color: #dfe3f1;
-}
-:root.light .btn-ghost {
-  background: #fff;
-  border-color: #dfe3f1;
-}
-:root.light .btn-ghost:hover:not(:disabled) { background: #f6f7fd; }
-
-/* Kartu ringkasan: warna pastel penuh tanpa garis, ikon berlatar warna jenuh; kartu "information" menjadi kartu utama berwarna jenuh. */
-:root.light article[data-tone] { border-color: transparent; }
-:root.light article[data-tone="positive"] { background: #d8f5e6; }
-:root.light article[data-tone="danger"] { background: #ffe1e7; }
-:root.light article[data-tone="warning"] { background: #fff0c7; }
-:root.light article[data-tone="violet"] { background: #ebe2ff; }
-:root.light article[data-tone="sky"] { background: #dcebff; }
-:root.light article[data-tone="neutral"] { background: #fff; }
-:root.light article[data-tone="positive"] > div > span { background: #10b981; color: #fff; }
-:root.light article[data-tone="danger"] > div > span { background: #f43f5e; color: #fff; }
-:root.light article[data-tone="warning"] > div > span { background: #f59e0b; color: #fff; }
-:root.light article[data-tone="violet"] > div > span { background: #7c3aed; color: #fff; }
-:root.light article[data-tone="information"] {
-  background: linear-gradient(135deg, #5b5bf0 0%, #4338ca 100%);
-  box-shadow: 0 18px 34px -16px rgb(67 56 202 / 0.7);
-}
-:root.light article[data-tone="information"] :where(h3, p, a, span) { color: #fff; }
-:root.light article[data-tone="information"] > div > span { background: rgb(255 255 255 / 0.22); }
 
 @theme inline {
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-line: var(--border);
-  --color-fg: var(--fg);
-  --color-muted: var(--muted);
-  --color-ok: var(--green);
-  --color-bad: var(--red);
-  --color-info: var(--blue);
-  --color-violet: var(--purple);
-  --color-warn: var(--amber);
-  --color-hot: var(--orange);
-  --color-btn: var(--accent-btn);
-  --color-btn-fg: var(--accent-btn-fg);
-  --color-pill: var(--pill-bg);
-  --color-pill-fg: var(--pill-fg);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-body {
-  background: var(--bg);
-  color: var(--fg);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
-  font-size: 0.875rem;
-  line-height: 1.5;
+/* Token desain bergaya SIGMA. Dipakai lewat utility Tailwind (bg-brand,
+   text-ink, border-line, rounded-card, shadow-card, ...) supaya warna dan
+   bayangan tidak lagi ditulis sebagai hex inline berulang di tiap komponen. */
+@theme {
+  --color-brand: #2952e3;
+  --color-brand-hover: #2145c7;
+  --color-brand-soft: #e8eefc;
+  /* Warna merek SIGMA. */
+  --color-brand-deep: #1e3a8a;
+  --color-good-soft: #e7f6ee;
+  --color-bad-soft: #fdeaea;
+  /* Tinta tile statistik bernada "netral". SIGMA memakai blok abu-abu tipis,
+     bukan putih, supaya keempat tile terbaca sebagai satu deret. */
+  --color-netral-soft: #f1f3f7;
+  /* Palet dokumen laporan cetak (tombol "Cetak / PDF"). Garis tabelnya biru
+     keabu-abuan dan baris judul/totalnya biru muda, mengikuti bentuk laporan
+     keuangan resmi. */
+  --color-report-line: #8fa9d4;
+  --color-report-head: #dce6f5;
+  --color-canvas: #f4f6fa;
+  --color-surface: #ffffff;
+  --color-line: #e8ebf1;
+  --color-ink: #0f172a;
+  --color-ink-soft: #64748b;
+  --radius-card: 1rem;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.12);
 }
 
-:focus-visible {
-  outline: 2px solid var(--focus);
+* {
+  box-sizing: border-box;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }
 
+@layer base {
+  button, input, textarea, select { font: inherit; }
+}
+
+/* Tabel data (transaksi, review, pengaturan, dst.): sel diberi jarak lega
+   supaya teks antar kolom tidak berdempetan. Berada di layer components agar
+   utilitas Tailwind (py-*, text-right, w-*) tetap bisa menimpanya. */
 @layer components {
-  .card {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
-    min-width: 0;
+  .tabel-rapi th,
+  .tabel-rapi td {
+    padding: 0.7rem 0.9rem;
+    vertical-align: top;
   }
-  .card-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid var(--border);
-  }
-  .card-title {
-    font-size: 1rem;
-    line-height: 1.5rem;
-    font-weight: 600;
-  }
-  .card-sub {
-    font-size: 0.8125rem;
-    color: var(--muted);
-  }
-  .card-body {
-    padding: 1.25rem;
-  }
-
-  .btn {
-    display: inline-flex;
-    min-height: 2.5rem;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    border-radius: var(--radius-ctl);
-    padding: 0.5rem 1rem;
-    font-size: 0.875rem;
-    font-weight: 600;
+  .tabel-rapi thead th {
     white-space: nowrap;
-    transition: background-color 0.15s, border-color 0.15s, opacity 0.15s, transform 0.1s;
-  }
-  .btn:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-  .btn:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-  .btn-primary {
-    background: var(--accent-btn);
-    color: var(--accent-btn-fg);
-  }
-  .btn-primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent-btn) 88%, white);
-  }
-  .btn-ghost {
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--fg);
-    font-weight: 500;
-  }
-  .btn-ghost:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--fg) 35%, var(--border));
-    background: color-mix(in srgb, var(--surface-2) 80%, var(--fg) 8%);
-  }
-
-  .field {
-    min-height: 2.5rem;
-    width: 100%;
-    border-radius: var(--radius-ctl);
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    padding: 0.5rem 0.75rem;
-    font-size: 0.875rem;
-    transition: border-color 0.15s;
-  }
-  .field:hover {
-    border-color: color-mix(in srgb, var(--fg) 35%, var(--border));
-  }
-
-  /* Kontrol segmen / tab berbentuk kotak bersudut. Radius bersarang: luar = item (--radius-ctl 10px) + padding (4px) = --radius-card 14px */
-  .seg {
-    display: inline-flex;
-    max-width: 100%;
-    gap: 0.25rem;
-    overflow-x: auto;
-    border-radius: var(--radius-card);
-    background: var(--surface-2);
-    padding: 0.25rem;
-  }
-  .seg-item {
-    display: block;
-    min-height: 2rem;
-    white-space: nowrap;
-    border-radius: var(--radius-ctl);
-    padding: 0.25rem 1rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    line-height: 1.5rem;
-    color: var(--muted);
-    transition: background-color 0.15s, color 0.15s;
-  }
-  .seg-item:hover {
-    color: var(--fg);
-  }
-  .seg-item[aria-pressed="true"],
-  .seg-item[aria-selected="true"],
-  .seg-item[aria-current="page"] {
-    background: var(--pill-bg);
-    color: var(--pill-fg);
-  }
-
-  .badge {
-    display: inline-block;
-    border-radius: 0.375rem; /* lencana kecil: kotak bersudut, sama dengan chip jumlah */
-    padding: 0.125rem 0.625rem;
-    font-size: 0.75rem;
+    background: var(--color-netral-soft);
     font-weight: 700;
-    letter-spacing: 0.03em;
-    line-height: 1.25rem;
-    white-space: nowrap;
   }
+  .tabel-rapi thead th:first-child {
+    border-top-left-radius: 0.6rem;
+  }
+  .tabel-rapi thead th:last-child {
+    border-top-right-radius: 0.6rem;
+  }
+  .tabel-rapi tbody tr:hover {
+    background: #f8fafc;
+  }
+}
 
-  /* Tabel: wrapper scroll (dengan bayangan hint di tepi) + header menempel */
-  .table-wrap {
-    overflow: auto;
-    padding-bottom: 0.5rem; /* baris terakhir tidak mepet tepi kartu */
-    contain: paint; /* cegah konten tabel lebar ikut melebarkan halaman */
-    max-height: 26rem;
-    background:
-      linear-gradient(to right, var(--surface) 30%, transparent) left / 2rem 100% no-repeat local,
-      linear-gradient(to left, var(--surface) 30%, transparent) right / 2rem 100% no-repeat local,
-      radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.35), transparent) left / 0.75rem 100% no-repeat scroll,
-      radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.35), transparent) right / 0.75rem 100% no-repeat scroll;
-  }
-  .table-wrap-y {
-    overflow-x: hidden;
-  }
-  .tbl-fit {
-    table-layout: fixed;
-  }
-  .tbl-fit thead th,
-  .tbl-fit tbody th,
-  .tbl-fit tbody td {
-    padding-inline: 0.5rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .table-wrap:focus-visible {
-    outline-offset: -2px;
-  }
-  .tbl {
+/* Tabel gaya dokumen laporan (meniru PDF hasil Generate Report): tanpa warna latar, garis hitam di atas dan bawah header,
+   baris rinci menjorok, garis tunggal di atas jumlah, garis ganda di bawah total akhir. Font dan warna mengikuti web. */
+@layer components {
+  .tabel-dokumen {
     width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    text-align: left;
+    border-collapse: collapse;
     font-size: 0.875rem;
   }
-  .tbl thead th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    padding: 0.625rem 0.75rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .tbl tbody th,
-  .tbl tbody td {
-    height: var(--row-h);
-    padding: 0.5rem 0.75rem;
-    border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-    white-space: nowrap;
-  }
-  .tbl tbody th {
-    font-weight: 500;
+  .tabel-dokumen thead th {
+    padding: 0.5rem 0.6rem;
+    border-top: 1px solid var(--color-ink);
+    border-bottom: 1px solid var(--color-ink);
+    font-weight: 700;
     text-align: left;
+    vertical-align: bottom;
   }
-  .tbl tbody tr:last-child > * {
-    border-bottom: 0;
+  .tabel-dokumen tbody tr:last-child td {
+    border-bottom: 1px solid var(--color-ink);
   }
-  .tbl tbody tr:hover > * {
-    background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  .tabel-dokumen td {
+    padding: 0.28rem 0.6rem;
+    vertical-align: top;
   }
-  .tbl .num {
+  .tabel-dokumen .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
-  .scroll-hint {
-    display: none;
-    padding: 0.5rem 1.25rem 0;
-    font-size: 0.75rem;
-    color: var(--muted);
+  .tabel-dokumen .tengah {
+    text-align: center;
   }
-  @media (max-width: 1279px) {
-    .scroll-hint {
-      display: block;
-    }
+  .tabel-dokumen .sec td {
+    padding-top: 0.9rem;
+    font-weight: 700;
   }
-
-  .skeleton {
-    border-radius: var(--radius-ctl);
-    background: linear-gradient(90deg, var(--surface-2), color-mix(in srgb, var(--surface-2) 60%, var(--fg) 10%), var(--surface-2));
-    background-size: 200% 100%;
-    animation: shimmer 1.4s ease-in-out infinite;
+  .tabel-dokumen .line td:first-child {
+    padding-left: 1.6rem;
+  }
+  .tabel-dokumen .sub td,
+  .tabel-dokumen .tot td {
+    font-weight: 700;
+  }
+  .tabel-dokumen .sub td:first-child {
+    padding-left: 1.6rem;
+  }
+  .tabel-dokumen .garis {
+    border-top: 1px solid var(--color-ink);
+  }
+  .tabel-dokumen .ganda {
+    border-top: 1px solid var(--color-ink);
+    border-bottom: 3px double var(--color-ink);
+  }
+  .tabel-dokumen .kode {
+    margin-right: 0.6rem;
+    font-size: 0.7rem;
+    color: var(--color-ink-soft);
+  }
+  .tabel-dokumen tbody tr:hover {
+    background: #f8fafc;
+  }
+  .tabel-dokumen tr.sec:hover {
+    background: transparent;
   }
 }
 
-@keyframes shimmer {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-/* scrollbar senada tema */
-* {
+/* Bilah menu ikon: bisa digeser mendatar bila layar sempit, tanpa bilah gulir tebal. */
+.gulir-halus {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+  scrollbar-color: var(--color-line) transparent;
 }
-*::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+
+::selection {
+  background: rgba(41, 82, 227, 0.15);
 }
-*::-webkit-scrollbar-track {
-  background: transparent;
+
+/* Dokumen laporan cetak (tombol "Cetak / PDF"). Judulnya memakai serif supaya
+   terbaca sebagai dokumen resmi, bukan sebagai layar aplikasi. */
+.dokumen-serif {
+  font-family: "Times New Roman", Times, serif;
 }
-*::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--muted) 40%, transparent);
-  border-radius: 999px;
-  border: 2px solid var(--surface);
+
+/* Ukuran kertas ditetapkan supaya hasil "Simpan sebagai PDF" sama di semua
+   mesin, tidak bergantung pengaturan printer masing-masing pengguna. */
+@page {
+  size: A4 portrait;
+  margin: 14mm;
 }
-*::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--muted) 65%, transparent);
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body,
+  main,
+  .bg-canvas {
+    background: #fff !important;
+  }
+  /* Kartu SIGMA tidak bergaris dan hanya bersandar pada bayangan; di atas
+     kertas keduanya hilang, jadi di mode cetak kartu diberi garis rambut. */
+  .rounded-card,
+  .rounded-xl,
+  .rounded-lg {
+    box-shadow: none !important;
+    border: 1px solid #e2e8f0 !important;
+  }
+  .lg\:grid-cols-4,
+  .xl\:grid-cols-2 {
+    grid-template-columns: 1fr !important;
+  }
+  /* Laba rugi mulai di halaman baru, tidak menempel di bawah neraca. */
+  .dokumen-halaman {
+    break-before: page;
+  }
 }

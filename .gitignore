@@ -30,8 +30,11 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
+# env files (keep templates trackable, never commit local secrets)
+.env
+.env.*
+!.env.example
+!.env*.example
 
 # vercel
 .vercel
@@ -40,12 +43,30 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# agy worker
-.agy/
-!.env.example
+/lib/generated/prisma
 
-# catatan status proyek (lokal saja)
-/docs/status/
+# data lokal (jangan di-commit)
+/acuan/
+/cadangan/
+/data_uji_v7/
+/data_dokumen/
 
-# berkas kunci sementara LibreOffice
-.~lock.*#
+# berkas lokal hasil generate dan logo (jangan di-commit)
+/data_laporan/
+/data_aset/
+
+# lokal, jangan di-commit
+/video_pitching/
+/.claude/settings.local.json
+__pycache__/
+.~lock*
+/Revisi Lanjutan Sigma Finance V2
+
+# tidak ikut di-upload
+/briefing
+/.agents/
+/.claude/
+/.cursor/
+/.devin/
+/.windsurf/
+/node_modules

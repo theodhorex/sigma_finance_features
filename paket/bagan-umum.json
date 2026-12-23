@@ -1,0 +1,341 @@
+{
+ "nama": "Bagan akun umum (usaha kecil)",
+ "kasUtama": "1-1200",
+ "akun": [
+  {
+   "kode": "1-1200",
+   "nama": "Kas dan Bank Lini Utama",
+   "kelompok": "ASET",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "1-1300",
+   "nama": "Kas dan Bank Lainnya",
+   "kelompok": "ASET",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "1-1400",
+   "nama": "Persediaan",
+   "kelompok": "ASET",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "1-2100",
+   "nama": "Piutang Usaha",
+   "kelompok": "ASET",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "1-2300",
+   "nama": "Piutang Lain-lain",
+   "kelompok": "ASET",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "1-3300",
+   "nama": "Pekerjaan Dalam Proses (Proyek)",
+   "kelompok": "ASET",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "1-4300",
+   "nama": "Biaya Dibayar Dimuka (sewa)",
+   "kelompok": "ASET",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "1-5000",
+   "nama": "Aset Tetap",
+   "kelompok": "ASET",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "1-5900",
+   "nama": "Akumulasi Penyusutan",
+   "kelompok": "ASET",
+   "normal": "KREDIT"
+  },
+  {
+   "kode": "1-9900",
+   "nama": "Pengeluaran Menunggu Klasifikasi",
+   "kelompok": "ASET",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "2-1200",
+   "nama": "Utang Pinjaman Operasional",
+   "kelompok": "LIABILITAS",
+   "normal": "KREDIT"
+  },
+  {
+   "kode": "2-1400",
+   "nama": "Uang Muka Pelanggan",
+   "kelompok": "LIABILITAS",
+   "normal": "KREDIT"
+  },
+  {
+   "kode": "2-1500",
+   "nama": "Utang PPN (neto)",
+   "kelompok": "LIABILITAS",
+   "normal": "KREDIT"
+  },
+  {
+   "kode": "2-9900",
+   "nama": "Penerimaan Menunggu Klasifikasi",
+   "kelompok": "LIABILITAS",
+   "normal": "KREDIT"
+  },
+  {
+   "kode": "3-1100",
+   "nama": "Modal Disetor",
+   "kelompok": "EKUITAS",
+   "normal": "KREDIT"
+  },
+  {
+   "kode": "3-1200",
+   "nama": "Modal / Kontribusi Pemilik",
+   "kelompok": "EKUITAS",
+   "normal": "KREDIT"
+  },
+  {
+   "kode": "3-2100",
+   "nama": "Saldo Laba (Defisit) Ditahan",
+   "kelompok": "EKUITAS",
+   "normal": "KREDIT"
+  },
+  {
+   "kode": "3-3100",
+   "nama": "Lawan Selisih Saldo Awal",
+   "kelompok": "EKUITAS",
+   "normal": "KREDIT"
+  },
+  {
+   "kode": "3-3200",
+   "nama": "Prive (Pengambilan Pemilik)",
+   "kelompok": "EKUITAS",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "4-1100",
+   "nama": "Pendapatan Proyek",
+   "kelompok": "PENDAPATAN",
+   "normal": "KREDIT"
+  },
+  {
+   "kode": "4-2100",
+   "nama": "Pendapatan Penjualan",
+   "kelompok": "PENDAPATAN",
+   "normal": "KREDIT"
+  },
+  {
+   "kode": "4-2900",
+   "nama": "Retur dan Pengembalian Penjualan",
+   "kelompok": "PENDAPATAN",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "4-9100",
+   "nama": "Pendapatan Bunga Bank",
+   "kelompok": "PENDAPATAN_LAIN",
+   "normal": "KREDIT"
+  },
+  {
+   "kode": "4-9900",
+   "nama": "Pendapatan Lain-lain",
+   "kelompok": "PENDAPATAN_LAIN",
+   "normal": "KREDIT"
+  },
+  {
+   "kode": "5-1100",
+   "nama": "HPP Proyek",
+   "kelompok": "HPP",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "5-2100",
+   "nama": "HPP Penjualan Produk",
+   "kelompok": "HPP",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "6-1100",
+   "nama": "Beban Gaji, Insentif & BPJS",
+   "kelompok": "BEBAN",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "6-1200",
+   "nama": "Beban Kesejahteraan & Konsumsi",
+   "kelompok": "BEBAN",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "6-1300",
+   "nama": "Beban Pemasaran, Iklan & Event",
+   "kelompok": "BEBAN",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "6-1500",
+   "nama": "Beban Perlengkapan (di bawah batas aset)",
+   "kelompok": "BEBAN",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "6-1600",
+   "nama": "Beban Listrik, Internet & Langganan",
+   "kelompok": "BEBAN",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "6-1700",
+   "nama": "Beban Sewa",
+   "kelompok": "BEBAN",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "6-1800",
+   "nama": "Beban Pemeliharaan & Perbaikan",
+   "kelompok": "BEBAN",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "6-1900",
+   "nama": "Beban Perjalanan Dinas",
+   "kelompok": "BEBAN",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "6-2100",
+   "nama": "Beban Administrasi & Umum",
+   "kelompok": "BEBAN",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "6-2200",
+   "nama": "Beban Bank",
+   "kelompok": "BEBAN",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "6-2300",
+   "nama": "Beban Penyusutan",
+   "kelompok": "BEBAN",
+   "normal": "DEBIT"
+  },
+  {
+   "kode": "6-2400",
+   "nama": "Beban Pajak",
+   "kelompok": "BEBAN",
+   "normal": "DEBIT"
+  }
+ ],
+ "peran": {
+  "KAS": "1-1300",
+  "PIUTANG": "1-2100",
+  "PIUTANG_LAIN": "1-2300",
+  "PERSEDIAAN": "1-1400",
+  "PDP": "1-3300",
+  "SEWA_DIMUKA": "1-4300",
+  "ASET_TETAP": "1-5000",
+  "AKUM_SUSUT": "1-5900",
+  "TUNGGU_KELUAR": "1-9900",
+  "TUNGGU_MASUK": "2-9900",
+  "UTANG_PINJAMAN": "2-1200",
+  "UANG_MUKA": "2-1400",
+  "UTANG_PPN": "2-1500",
+  "MODAL_DISETOR": "3-1100",
+  "MODAL_PEMILIK": "3-1200",
+  "LABA_DITAHAN": "3-2100",
+  "LAWAN_SALDO_AWAL": "3-3100",
+  "PENDAPATAN_PROYEK": "4-1100",
+  "PENJUALAN": "4-2100",
+  "RETUR": "4-2900",
+  "PENDAPATAN_LAIN": "4-9900",
+  "HPP_PROYEK": "5-1100",
+  "HPP_PENJUALAN": "5-2100",
+  "PERLENGKAPAN": "6-1500",
+  "BEBAN_SEWA": "6-1700",
+  "BEBAN_SUSUT": "6-2300",
+  "BEBAN_PAJAK": "6-2400"
+ },
+ "kamus": [
+  {
+   "arah": "KELUAR",
+   "nama": "Gaji",
+   "akun": "6-1100"
+  },
+  {
+   "arah": "KELUAR",
+   "nama": "Konsumsi",
+   "akun": "6-1200"
+  },
+  {
+   "arah": "KELUAR",
+   "nama": "Pemasaran",
+   "akun": "6-1300"
+  },
+  {
+   "arah": "KELUAR",
+   "nama": "Perlengkapan",
+   "akun": "6-1500"
+  },
+  {
+   "arah": "KELUAR",
+   "nama": "Listrik dan Internet",
+   "akun": "6-1600"
+  },
+  {
+   "arah": "KELUAR",
+   "nama": "Sewa",
+   "akun": "6-1700"
+  },
+  {
+   "arah": "KELUAR",
+   "nama": "Pemeliharaan",
+   "akun": "6-1800"
+  },
+  {
+   "arah": "KELUAR",
+   "nama": "Perjalanan Dinas",
+   "akun": "6-1900"
+  },
+  {
+   "arah": "KELUAR",
+   "nama": "Administrasi",
+   "akun": "6-2100"
+  },
+  {
+   "arah": "KELUAR",
+   "nama": "Biaya Bank",
+   "akun": "6-2200"
+  },
+  {
+   "arah": "KELUAR",
+   "nama": "Pembelian Barang",
+   "akun": "1-1400"
+  },
+  {
+   "arah": "KELUAR",
+   "nama": "Aset",
+   "akun": "1-5000",
+   "kategoriAset": true
+  },
+  {
+   "arah": "MASUK",
+   "nama": "Penjualan",
+   "akun": "4-2100"
+  },
+  {
+   "arah": "MASUK",
+   "nama": "Pendapatan Lain",
+   "akun": "4-9900"
+  },
+  {
+   "arah": "MASUK",
+   "nama": "Bunga Bank",
+   "akun": "4-9100"
+  }
+ ]
+}

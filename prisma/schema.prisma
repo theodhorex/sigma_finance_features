@@ -1,398 +1,882 @@
-// SIGMA Finance — skema database (basis: schema project sigma_finance sebelumnya, dioptimalkan).
-//
-// Struktur & penamaan sama seperti versi lama (Pemasukan, Pengeluaran, Aset, PindahAkun,
-// Liabilitas, KategoriTujuan, JurnalNeraca, CategorizationRule). Optimasi dibanding versi lama:
-//  1. ID `CHAR(36)` (bukan VARCHAR(191)) -> indeks & foreign key lebih kecil dan cepat.
-//  2. `tanggal` bertipe DATE (bukan DATETIME) -> tidak ada masalah zona waktu, indeks lebih kecil.
-//  3. Nilai turunan tidak disimpan: `sisa` (Pemasukan, Liabilitas) dihitung = total - diterima/terbayar.
-//  4. Kategori tujuan di rule & jurnal adalah relasi ke KategoriTujuan (bukan string) -> tidak bisa salah ketik,
-//     kategoriNeraca diturunkan dari KategoriTujuan.
-//  5. JurnalNeraca dikelompokkan lewat `grupId` (satu transaksi = pasangan UTAMA + SEKUNDER yang seimbang)
-//     dan semua sumber (pindah akun, aset, liabilitas, penyusutan) punya FK cascade, sehingga hapus batch
-//     tidak meninggalkan jurnal yatim.
-//  6. `fingerprint` unik pada transaksi -> upload ulang file yang sama tidak menggandakan data.
-//  7. Penyusutan aset punya tabel sendiri (PenyusutanAset); nilai buku = hargaBeli - SUM(penyusutan).
-//  8. Indeks komposit sesuai query dashboard & laporan (rentang tanggal + kategori/lini bisnis).
-//  9. UploadBatch menyimpan jumlah baris sukses/gagal + detail error.
-
-datasource db {
-  provider = "mysql"
-}
+// Skema pembukuan multi-lini (V3).
+// Prinsip: SUMBER (transaksi, proyek, faktur, aset, koreksi) disimpan apa adanya;
+// JURNAL diturunkan oleh mesin aturan dan dibekukan saat periode dikunci.
+// Padanan V7: Akun/Kamus/Rekening/KataKunci/Ketetapan = Master 1, Proyek/Faktur = Master 2, Aset = Master 3.
 
 generator client {
   provider = "prisma-client-js"
 }
 
-// ─── Enum ───────────────────────────────────────────────
-
-enum UploadType {
-  PEMASUKAN
-  PENGELUARAN
-  ASET
-  PINDAH_AKUN
-  LIABILITAS
+datasource db {
+  provider = "mysql"
 }
 
-enum UploadStatus {
-  PENDING
-  PROCESSED
-  FAILED
-}
+// ---------------------------------------------------------------- enum
 
-enum PemasukanStatus {
-  LUNAS
-  BELUM_LUNAS
-  SEBAGIAN
-}
-
-enum LiabilitasStatus {
-  LUNAS
-  BELUM_LUNAS
-  SEBAGIAN
-}
-
-enum NeracaKategori {
+enum Kelompok {
   ASET
   LIABILITAS
   EKUITAS
+  PENDAPATAN
+  HPP
+  BEBAN
+  PENDAPATAN_LAIN
 }
 
-enum LogikaPerhitungan {
-  TIDAK_BERPENGARUH
-  MENAMBAH_KATEGORI_LAIN
-  MENGURANGI_KATEGORI_LAIN
-}
-
-enum PosisiMutasi {
+enum NormalBalance {
   DEBIT
   KREDIT
 }
 
-enum JenisEfek {
+enum PemilikRekening {
+  UTAMA // milik lini utama
+  REKENING_LAIN // rekening perorangan / bersama
+  AKUN_LAIN
+}
+
+enum PemilikProyek {
   UTAMA
-  SEKUNDER
+  PERORANGAN
+}
+
+enum ArahTransaksi {
+  MASUK
+  KELUAR
+  PINDAH
+}
+
+enum Keputusan {
+  INPUT
+  TIDAK_INPUT
+  REVIEW
+}
+
+enum TindakanAturan {
+  TIDAK_INPUT
+  AKUN
+}
+
+enum JenisFaktur {
+  KELUARAN
+  MASUKAN
+}
+
+enum SumberAset {
+  AWAL
+  OTOMATIS
+}
+
+// Metode penyusutan komersial (PSAK 16). Tanah tidak disusutkan.
+enum MetodeSusut {
+  GARIS_LURUS
+  SALDO_MENURUN
+  TANPA_SUSUT
 }
 
 enum SumberJurnal {
   PEMASUKAN
   PENGELUARAN
-  TRANSFER
-  LIABILITAS
-  PENYUSUTAN
+  PINDAH_AKUN
+  FAKTUR_KELUARAN
+  FAKTUR_MASUKAN
+  KOREKSI
+  OTOMATIS
   SALDO_AWAL
-  ADJUSTMENT
+  HUTANG
+  TUTUP_BUKU
 }
 
-// ─── Upload Batch ────────────────────────────────────────
-// Setiap kali user upload 1 file, dibuat 1 UploadBatch.
-
-model UploadBatch {
-  id           String       @id @default(uuid()) @db.Char(36)
-  filename     String
-  type         UploadType
-  status       UploadStatus @default(PENDING)
-  totalRows    Int          @default(0)
-  successRows  Int          @default(0)
-  failedRows   Int          @default(0)
-  errorDetails Json? // [{ baris, pesan }]
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-
-  pemasukan   Pemasukan[]
-  pengeluaran Pengeluaran[]
-  aset        Aset[]
-  pindahAkun  PindahAkun[]
-  liabilitas  Liabilitas[]
-
-  @@index([createdAt])
-  @@index([type, status])
+enum JenisHutang {
+  PINJAMAN // uang masuk sebagai pinjaman: Dr Kas/Bank, Cr 2-1200 Utang Pinjaman Operasional
+  PEMBAYARAN // uang keluar membayar hutang: Dr 2-1200, Cr Kas/Bank
 }
 
-// ─── Kategori Tujuan (master referensi) ──────────────────
-// Bagan akun neraca: Kas Berjalan, Aset Tetap, Hutang Bank, Modal Pemilik, dst.
-
-model KategoriTujuan {
-  id             String         @id @default(uuid()) @db.Char(36)
-  nama           String         @unique
-  kategoriNeraca NeracaKategori
-  saldoNormal    PosisiMutasi   @default(DEBIT)
-  urutan         Int            @default(0)
-  isActive       Boolean        @default(true)
-  isSistem       Boolean        @default(false)
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
-
-  jurnal        JurnalNeraca[]
-  rule          CategorizationRule[] @relation("RuleTujuan")
-  ruleTerdampak CategorizationRule[] @relation("RuleTerdampak")
-
-  @@index([kategoriNeraca, urutan])
+enum JenisKasBank {
+  BANK
+  KAS
 }
 
-// ─── Pemasukan ───────────────────────────────────────────
+enum StatusPeriode {
+  TERBUKA
+  TERKUNCI
+}
 
-model Pemasukan {
-  id               String          @id @default(uuid()) @db.Char(36)
-  tanggal          DateTime        @db.Date
-  keterangan       String          @db.Text
-  noReferensi      String? // no. invoice / pesanan marketplace
-  liniBisnis       String
-  akunTujuan       String
-  mataUang         String          @default("IDR") @db.VarChar(3)
-  project          String?
-  total            Decimal         @db.Decimal(18, 2)
-  diterima         Decimal         @db.Decimal(18, 2)
-  // sisa = total - diterima (dihitung, tidak disimpan)
-  status           PemasukanStatus @default(LUNAS)
-  jumlahPembayaran Int             @default(1)
-  catatan          String?         @db.Text
-  fingerprint      String?         @unique // hash tanggal+total+keterangan+akunTujuan; cegah upload ganda
+enum ImportStatus {
+  MENUNGGU
+  DIPROSES
+  SELESAI
+  GAGAL
+}
 
-  uploadBatchId String      @db.Char(36)
-  uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+// ---------------------------------------------------------------- multi company (V2)
 
-  jurnalNeraca JurnalNeraca[]
+// Lini bisnis (V3). id = kode kecil, bisa ditambah dari web. Perusahaan yang dibukukan. "belum" = penampung teknis transaksi yang company-nya belum diputuskan.
+// "All" (gabungan) bukan baris: itu penjumlahan seluruh company.
+model Company {
+  id          String   @id
+  kode        String   @unique // kode unik lini; "BELUM" = penampung
+  nama        String // nama pendek di pemilih
+  prefixNomor String   @default("JRN") // awalan nomor jurnal: PTG, STR, ROB
+  urut        Int      @default(0)
+  aktif       Boolean  @default(true)
+  teknis      Boolean  @default(false) // true = bukan perusahaan sungguhan (penampung)
+  utama           Boolean @default(false) // lini yang memilah lebih dulu; rekeningnya sendiri bisa "selalu dicatat"
+  selaluDicatat   Boolean @default(true) // transaksi rekening milik lini utama tidak bisa dijadikan Tidak Input
+  entitasPelapor  Boolean @default(false) // berbadan hukum: laporannya dicetak terpisah
+  ikutAlokasi     Boolean @default(true) // penerima bawaan alokasi (dipakai lini selain utama)
+  fiturPpn        Boolean @default(true)
+  fiturProyek     Boolean @default(true)
+  fiturPersediaan Boolean @default(true)
+  fiturHutang     Boolean @default(true)
+  fiturAset       Boolean @default(true)
+  awalanKategori  String  @default("") // awalan kategori pemasukan milik lini ini, mis. "[Store]"
+  kataRefund      String  @default("") // kata (dipisah koma) di uraian/rekening yang menandai refund milik lini ini
+  penampungRefund Boolean @default(false) // refund tanpa kata penanda masuk ke lini ini
+  createdAt   DateTime @default(now())
 
-  createdAt DateTime @default(now())
+  jurnal           Jurnal[]
+  transaksi        Transaksi[]
+  rekening         Rekening[]
+  periodeCompany   PeriodeCompany[]
+  saldoAwalCompany SaldoAwalCompany[]
+  produk           Produk[]
+  notaPembelian    NotaPembelian[]
+  penjualan        PenjualanBaris[]
+}
+
+// Kunci bulan untuk company selain PT Contoh (PT Contoh tetap memakai tabel Periode yang lama).
+model PeriodeCompany {
+  id          String        @id @default(cuid())
+  companyId   String
+  company     Company       @relation(fields: [companyId], references: [id])
+  bulan       String // "2026-11"
+  status      StatusPeriode @default(TERBUKA)
+  dikunciPada DateTime?
+
+  @@unique([companyId, bulan])
+}
+
+// ---------------------------------------------------------------- pengaturan (diisi sekali dari Master 1, 2, 3)
+
+model Akun {
+  id            String        @id @default(cuid())
+  kode          String        @unique // mis. 1-1200
+  nama          String
+  kelompok      Kelompok
+  normalBalance NormalBalance
+  aktif         Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+
+  rekening         Rekening[]
+  kamus            KamusKategori[]
+  aturan           AturanPengecualian[]
+  peran            PeranAkun[]
+  jenisBank        JenisTransaksiBank[]
+  saldoAwal        SaldoAwal[]
+  jurnalBaris      JurnalBaris[]
+  saldoAwalCompany SaldoAwalCompany[]
+  transaksiDebit   Transaksi[]          @relation("TransaksiAkunDebit")
+  transaksiKredit  Transaksi[]          @relation("TransaksiAkunKredit")
+  koreksiDebit     Koreksi[]            @relation("KoreksiDebit")
+  koreksiKredit    Koreksi[]            @relation("KoreksiKredit")
+  koreksiBaris     KoreksiBaris[]       @relation("KoreksiBarisAkun")
+  hutangManual     HutangManual[]
+}
+
+model Rekening {
+  id           String          @id @default(cuid())
+  nama         String          @unique // nama rekening di SIGMA
+  pemilik      PemilikRekening
+  akunKode     String?
+  akun         Akun?           @relation(fields: [akunKode], references: [kode])
+  catatan      String?         @db.Text
+  mode         String          @default("SATU") // SATU = milik satu company (companyId); BERSAMA = company ditentukan per transaksi
+  companyBoleh String          @default("") // mode BERSAMA: company yang boleh memakai rekening ini (id dipisah koma)
+  companyId    String?
+  company      Company?        @relation(fields: [companyId], references: [id])
+  saldoAwalDompet SaldoAwalDompet[]
+}
+
+// Saldo awal (31 Mei 2026) tiap dompet per lini pemakai (Tahap 69 Langkah 6). Jumlah semua lini di satu dompet = saldo bank dompet itu. Tidak boleh minus.
+model SaldoAwalDompet {
+  id         String   @id @default(cuid())
+  rekeningId String
+  rekening   Rekening @relation(fields: [rekeningId], references: [id], onDelete: Cascade)
+  companyId  String
+  saldo      Decimal  @db.Decimal(18, 2)
+  catatan    String?
+
+  @@unique([rekeningId, companyId])
+}
+
+// Kategori pengeluaran SIGMA / lini bisnis pemasukan SIGMA -> akun. Aturan UTAMA penentu akun.
+model KamusKategori {
+  id              String        @id @default(cuid())
+  arah            ArahTransaksi // MASUK = lini bisnis, KELUAR = kategori pengeluaran
+  nama            String
+  akunKode        String? // null bila tidak dicatat di PT Contoh
+  akun            Akun?         @relation(fields: [akunKode], references: [kode])
+  jenis           String? // pemasukan: Proyek | Toko | Lain
+  dicatat         Boolean       @default(true) // "Dicatat di PT Contoh?"
+  kategoriAset    Boolean       @default(false) // kategori yang dikapitalisasi bila >= batas aset
+  catatan         String?       @db.Text
+  companyId       String? // company bawaan transaksi kategori ini di buku non PT Contoh (null = ikut rekening, bila belum jelas: Menunggu Klasifikasi)
+  akunCompanyKode String? // akun lawan di buku Store/Robotics (null = 1-9900 Menunggu Klasifikasi)
+  alokasi         Boolean       @default(false) // biaya bersama yang bisa dibagi menurut porsi pendapatan (Pengaturan > Alokasi Biaya)
+  akunPerCompany  KamusAkunCompany[]
+  aturanId        String? // aturan alokasi untuk kategori ini
+  aturanAlokasi   AturanAlokasi? @relation(fields: [aturanId], references: [id])
+  porsiLini       String? // persen tetap per lini, mis. "store:40,robotics:60" (total 100). null = dibagi menurut porsi pendapatan (cara lama)
+
+  @@unique([arah, nama])
+}
+
+// Akun kamus khusus satu lini bisnis (Tahap 65 Langkah B). Tanpa baris = lini itu memakai akun bersama KamusKategori.akunCompanyKode.
+model KamusAkunCompany {
+  id        String        @id @default(cuid())
+  kamusId   String
+  kamus     KamusKategori @relation(fields: [kamusId], references: [id], onDelete: Cascade)
+  companyId String
+  akunKode  String
+
+  @@unique([kamusId, companyId])
+}
+
+// Pengecualian di atas kamus: kata kunci pada uraian (V7: tab Kata Kunci).
+model AturanPengecualian {
+  id               String         @id @default(cuid())
+  kataKunci        String
+  kategori         String         @default("*") // "*" = semua kategori
+  hanyaTanpaProyek Boolean        @default(false)
+  arah             ArahTransaksi  @default(KELUAR)
+  lini             String         @default("") // id company dipisah koma; kosong = semua lini
+  tindakan         TindakanAturan @default(TIDAK_INPUT)
+  akunKode         String?
+  akun             Akun?          @relation(fields: [akunKode], references: [kode])
+  alasan           String // mis. "Pribadi nyasar", "Motor pribadi"
+  aktif            Boolean        @default(true)
+
+  @@index([kataKunci])
+}
+
+model AliasProyek {
+  id       String  @id @default(cuid())
+  alias    String  @unique // nama di SIGMA
+  namaBaku String // nama di Daftar Proyek
+  catatan  String?
+}
+
+// Klasifikasi transaksi bank: bunga bank, pajak bunga, biaya bank, hibah, pinjaman operasional, dst.
+model JenisTransaksiBank {
+  id            String        @id @default(cuid())
+  nama          String        @unique
+  arah          ArahTransaksi
+  akunLawanKode String
+  akunLawan     Akun          @relation(fields: [akunLawanKode], references: [kode])
+}
+
+// batas_aset, umur_bulan, ppn_efektif, sewa_total, sewa_bulan, sewa_mulai, kas_tunai, dana_awal,
+// tarif_pph23, marjin_berelasi, tahun_buku_mulai, pencatatan_mulai, dst. (nilai disimpan sebagai teks)
+model Ketetapan {
+  kunci      String  @id
+  nilai      String
+  keterangan String? @db.Text
+}
+
+// Ketetapan khusus satu lini (Tahap 69 Langkah 9). Tanpa baris = lini mewarisi nilai bawaan di tabel Ketetapan.
+model KetetapanLini {
+  id        String @id @default(cuid())
+  companyId String
+  kunci     String
+  nilai     String
+
+  @@unique([companyId, kunci])
+}
+
+model SaldoAwal {
+  id       String   @id @default(cuid())
+  tanggal  DateTime @db.Date
+  akunKode String
+  akun     Akun     @relation(fields: [akunKode], references: [kode])
+  saldo    Decimal  @db.Decimal(18, 2) // debit +, kredit -
+
+  @@unique([tanggal, akunKode])
+}
+
+model SaldoAwalProyek {
+  id       String  @id @default(cuid())
+  proyekId String  @unique
+  proyek   Proyek  @relation(fields: [proyekId], references: [id])
+  pdpAwal  Decimal @default(0) @db.Decimal(18, 2)
+  umAwal   Decimal @default(0) @db.Decimal(18, 2)
+}
+
+model Periode {
+  bulan          String        @id // "2026-06"
+  status         StatusPeriode @default(TERBUKA)
+  saldoBankAkhir Decimal?      @db.Decimal(18, 2) // TIDAK DIPAKAI LAGI: dipindah ke SaldoKasBank (tab Kas dan Bank)
+  dikunciPada    DateTime?
+}
+
+// Kata kunci yang mengenali transaksi sebagai hutang (pengaturan, bisa diubah di Pengaturan > Kata Kunci Hutang).
+// PINJAMAN dicocokkan ke uraian PEMASUKAN, PEMBAYARAN ke uraian PENGELUARAN.
+model KataKunciHutang {
+  id        String      @id @default(cuid())
+  kataKunci String
+  lini      String      @default("") // id company dipisah koma; kosong = semua lini
+  jenis     JenisHutang
+  aktif     Boolean     @default(true)
+  catatan   String?     @db.Text
+
+  @@unique([kataKunci, jenis])
+}
+
+// Catatan hutang manual (di luar yang dikenali otomatis dari transaksi). Langsung dijurnal pada bulannya (sumber jurnal HUTANG).
+model HutangManual {
+  id            String      @id @default(cuid())
+  jenis         JenisHutang
+  tanggal       DateTime    @db.Date
+  pihak         String // kreditur / pihak pemberi pinjaman
+  uraian        String
+  jumlah        Decimal     @db.Decimal(18, 2)
+  akunLawanKode String // sisi lain jurnal (bawaan 1-1200 Kas dan Bank PT Contoh)
+  akunLawan     Akun        @relation(fields: [akunLawanKode], references: [kode])
+  jatuhTempo    DateTime?   @db.Date
+  catatan       String?     @db.Text
+  createdAt     DateTime    @default(now())
+  companyId     String // lini pemilik catatan hutang; catatan lama = PT Contoh
 
   @@index([tanggal])
-  @@index([liniBisnis, tanggal])
-  @@index([status])
-  @@index([noReferensi])
-  @@index([uploadBatchId])
 }
 
-// ─── Pengeluaran ─────────────────────────────────────────
+// Kolom tabel "Kas dan Bank": tiap bank/kas PT Contoh. Saldo akhir bulannya diisi manual dari mutasi bank dan dipakai Cek rekonsiliasi kas.
+model KasBank {
+  id        String         @id @default(cuid())
+  nama      String         @unique // mis. "Bank Utama", "Kas"
+  jenis     JenisKasBank   @default(BANK) // KAS = kas tunai
+  urut      Int            @default(0)
+  createdAt DateTime       @default(now())
+  saldo     SaldoKasBank[]
+}
 
-model Pengeluaran {
-  id          String   @id @default(uuid()) @db.Char(36)
-  tanggal     DateTime @db.Date
-  nama        String
-  noReferensi String? // no. nota / bukti kas
-  kategori    String
-  sumberAkun  String
-  mataUang    String   @default("IDR") @db.VarChar(3)
-  project     String?
-  nominal     Decimal  @db.Decimal(18, 2)
-  catatan     String?  @db.Text
-  fingerprint String?  @unique
+model SaldoKasBank {
+  id        String  @id @default(cuid())
+  bulan     String // "2026-06"
+  kasBankId String
+  kasBank   KasBank @relation(fields: [kasBankId], references: [id])
+  saldo     Decimal @db.Decimal(18, 2)
 
-  uploadBatchId String      @db.Char(36)
-  uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+  @@unique([bulan, kasBankId])
+}
 
-  jurnalNeraca JurnalNeraca[]
-  aset         Aset?
+// Catatan atas Laporan Keuangan: teks bawaan ada di kode (lib/catatan.ts). Tabel ini hanya menyimpan perubahan SATU BULAN
+// (menimpa teks bawaan bulan itu saja) dan catatan tambahan buatan sendiri. Bulan terkunci tidak bisa diubah.
+model CatatanTeks {
+  id    String @id @default(cuid())
+  companyId String
+  bulan String // "2026-10"; "*" = templat untuk semua bulan
+  kunci String // mis. "kebijakan.2", "umum.asal_kas", "c5.0"
+  teks  String @db.Text
 
-  createdAt DateTime @default(now())
+  @@unique([companyId, bulan, kunci])
+}
+
+model CatatanTambahan {
+  id    String @id @default(cuid())
+  companyId String
+  bulan String
+  urut  Int    @default(0)
+  judul String
+  teks  String @db.Text
+
+  @@index([bulan])
+}
+
+// Identitas untuk keluaran laporan (kop, tanda tangan). Satu baris per company (id = id company); logo disimpan di data_aset/.
+model PengaturanLaporan {
+  id              String   @id // id company atau "all"
+  namaPerusahaan  String
+  alamat          String   @db.Text
+  kontak          String
+  kota            String // kota penandatanganan
+  direkturNama    String
+  direkturJabatan String
+  penyusunNama    String
+  penyusunJabatan String
+  logoPath        String?
+  logoTipe        String?
+  updatedAt       DateTime @updatedAt
+}
+
+// Daftar dokumen yang pernah digenerate (menu Report Archive). Berkasnya ada di data_laporan/.
+model ArsipLaporan {
+  id         String   @id @default(cuid())
+  jenis      String // LAPORAN_KEUANGAN | BUKU_BESAR
+  format     String // xlsx | csv | pdf | json
+  bulan      String // periode laporan, mis. "2026-11"
+  namaFile   String
+  berkasPath String
+  ukuran     Int
+  terkunci   Boolean  @default(false) // status kunci periode saat dibuat
+  createdAt  DateTime @default(now())
+  companyId  String // company laporan; "all" = gabungan
+
+  @@index([jenis, createdAt])
+  @@index([bulan])
+}
+
+// ---------------------------------------------------------------- sumber (diinput orang)
+
+model ImportBatch {
+  id          String        @id @default(cuid())
+  namaFile    String
+  hashBerkas  String?       @unique // sidik jari isi file: mencegah file yang sama diimpor dua kali
+  arah        ArahTransaksi
+  periode     String? // "2026-06" bila terdeteksi dari tanggal
+  status      ImportStatus  @default(MENUNGGU)
+  totalBaris  Int           @default(0)
+  berhasil    Int           @default(0)
+  perluReview Int           @default(0)
+  gagal       Int           @default(0)
+  createdAt   DateTime      @default(now())
+
+  transaksi Transaksi[]
+}
+
+// Satu baris ekspor SIGMA (Pemasukan, Pengeluaran, atau Pindah Akun) + keputusan mesin.
+model Transaksi {
+  id            String        @id @default(cuid())
+  batchId       String
+  batch         ImportBatch   @relation(fields: [batchId], references: [id])
+  baris         Int // nomor baris di file asal
+  tanggal       DateTime      @db.Date
+  arah          ArahTransaksi
+  uraian        String
+  kategori      String? // pengeluaran: Kategori; pemasukan: Lini Bisnis
+  rekening      String // pemasukan: Akun Tujuan; pengeluaran: Sumber Akun; pindah: Dari Akun
+  rekeningKe    String? // pindah: Ke Akun
+  mataUang      String        @default("IDR")
+  projectMentah String?
+  projectBaku   String?
+  proyekId      String?
+  proyek        Proyek?       @relation(fields: [proyekId], references: [id])
+  nominal       Decimal       @db.Decimal(18, 2) // pemasukan: Diterima; pengeluaran: Nominal; pindah: Nominal
+  totalTagihan  Decimal?      @db.Decimal(18, 2) // pemasukan: kolom Total (informasi)
+  statusSigma   String?
+  catatan       String?       @db.Text
+
+  pemilikRekening PemilikRekening?
+  keputusan       Keputusan? // null = belum diproses
+  alasan          String? // aturan yang kena (jejak audit)
+  akunDebitKode   String? // akun pilihan manual (pengeluaran: akun debit; pemasukan: akun kredit)
+  akunDebit       Akun?            @relation("TransaksiAkunDebit", fields: [akunDebitKode], references: [kode])
+  akunKreditKode  String?
+  akunKredit      Akun?            @relation("TransaksiAkunKredit", fields: [akunKreditKode], references: [kode])
+  hutangJenis     JenisHutang? // diisi mesin: transaksi ini dicatat sebagai hutang (kata kunci di tabel KataKunciHutang)
+  hutangKata      String? // kata kunci yang mengenali transaksi sebagai hutang
+  dipilihManual   Boolean          @default(false)
+  keputusanManual Keputusan? // pilihan Van hasil review: menimpa saran mesin (rekening PT Contoh tetap terkunci INPUT)
+  alasanManual    String?          @db.Text // wajib bila ada pilihan manual
+  companyManual   String? // pilihan Van: id company, "belum", atau "ALOKASI" (dibagi menurut porsi pendapatan)
+  companyId       String? // company pemilik transaksi (null = belum ditentukan)
+  company         Company?         @relation(fields: [companyId], references: [id])
+  companyStatus   String? // PASTI (rekening milik satu company) | LINI (dari Lini Bisnis) | MANUAL (pilihan Van) | TERTAHAN (belum jelas)
+  createdAt       DateTime         @default(now())
+
+  aset          Aset?
+  notaPembelian NotaPembelian?
 
   @@index([tanggal])
-  @@index([kategori, tanggal])
-  @@index([project])
-  @@index([noReferensi])
-  @@index([uploadBatchId])
+  @@index([arah, keputusan])
+  @@index([companyId])
+  @@index([batchId])
 }
 
-// ─── Aset ────────────────────────────────────────────────
+// Jenis baris di menu Piutang (Tahap 69 Langkah 7). PENGADAAN = sisi pembelian, tidak dijumlahkan ke akun Piutang.
+enum JenisPiutang {
+  PROYEK
+  PENJUALAN
+  PENGADAAN
+}
+
+model Proyek {
+  id               String        @id @default(cuid())
+  nomor            Int?
+  nama             String        @unique // nama baku
+  klien            String?
+  atasNama         PemilikProyek
+  status           String // Done, Belum dibayar, Sedang berjalan, Belum ada SPK, dst.
+  harga            Decimal       @db.Decimal(18, 2)
+  hargaTermasukPpn Boolean       @default(false)
+  dppManual        Decimal?      @db.Decimal(18, 2) // kosong = otomatis
+  tanggalMulai     DateTime?     @db.Date
+  tanggalSelesai   DateTime?     @db.Date // BAST: pendapatan diakui saat proyek selesai
+  tanggalPelunasan DateTime?     @db.Date
+  catatan          String?       @db.Text
+  jenis            JenisPiutang  @default(PROYEK)
+  companyId        String // lini pemilik piutang; perorangan = belum ditentukan
+
+  saldoAwal   SaldoAwalProyek?
+  transaksi   Transaksi[]
+  faktur      Faktur[]
+  jurnalBaris JurnalBaris[]
+}
+
+model Faktur {
+  id           String      @id @default(cuid())
+  jenis        JenisFaktur
+  nomor        String
+  tanggal      DateTime    @db.Date
+  masaPajak    String // "2026-07" (keluaran: masa pajak; masukan: masa kredit)
+  pihak        String // keluaran: pembeli; masukan: pemasok
+  proyekId     String?
+  proyek       Proyek?     @relation(fields: [proyekId], references: [id])
+  dpp          Decimal     @db.Decimal(18, 2)
+  ppn          Decimal     @db.Decimal(18, 2)
+  kode         String? // kode faktur (01, 03, 04, ...)
+  dibayarDari  String? // masukan: rekening pembayar
+  catatan      String?     @db.Text
+  // Dokumen faktur yang diunggah (PDF/gambar). Berkas disimpan di folder data_dokumen/faktur (bukan di database).
+  berkasNama   String? // nama berkas asli (untuk unduhan)
+  berkasPath   String? // nama berkas di disk (dibuat server)
+  berkasTipe   String? // tipe media, mis. application/pdf
+  berkasUkuran Int?
+  companyId    String // lini pemilik faktur (tiap lini punya NPWP/PKP sendiri); faktur lama = PT Contoh
+
+  @@unique([companyId, jenis, nomor])
+  @@index([masaPajak])
+}
 
 model Aset {
-  id              String    @id @default(uuid()) @db.Char(36)
-  namaAset        String
-  kode            String?   @unique
-  noSeri          String?
-  spesifikasi     String?   @db.Text
-  lokasi          String?
-  supplier        String?
-  hargaBeli       Decimal   @db.Decimal(18, 2)
-  keterangan      String?   @db.Text
-  tahunPembelian  DateTime? @db.Date
-  umurEkonomisThn Int?
-  nilaiResidu     Decimal?  @db.Decimal(18, 2)
-  imageUrl        String?
-
-  uploadBatchId String      @db.Char(36)
-  uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
-
-  pengeluaranId String?      @unique @db.Char(36)
-  pengeluaran   Pengeluaran? @relation(fields: [pengeluaranId], references: [id], onDelete: SetNull)
-
-  history      AsetHistory[]
-  penyusutan   PenyusutanAset[]
-  jurnalNeraca JurnalNeraca[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([uploadBatchId])
-  @@index([tahunPembelian])
+  id               String     @id @default(cuid())
+  kode             String?
+  nama             String
+  kategori         String?
+  lokasi           String?
+  tanggalPerolehan DateTime   @db.Date
+  harga            Decimal    @db.Decimal(18, 2)
+  umurBulan        Int        @default(60)
+  nilaiResidu      Decimal    @default(0) @db.Decimal(18, 2)
+  sumber           SumberAset
+  transaksiId      String?    @unique // aset otomatis: baris pengeluaran asalnya
+  transaksi        Transaksi? @relation(fields: [transaksiId], references: [id])
+  catatan          String?    @db.Text
+  companyId        String // buku company pemilik aset (PT Contoh = perilaku lama)
+  metode           MetodeSusut @default(GARIS_LURUS) // aset lama PT Contoh terkunci garis lurus; mengubahnya hanya berlaku ke depan (PSAK 25)
+  porsi            AsetPorsi[] // kosong = milik satu company (companyId); terisi = dipakai bersama, nilai dan penyusutan dibagi menurut persen
 }
 
-// ─── Penyusutan Aset ─────────────────────────────────────
-// Satu baris per aset per bulan. Nilai buku = hargaBeli - SUM(nominal).
+// Aset dipakai bersama (Tahap 69 Langkah 2): SATU catatan aset + porsi per lini, jumlah persen = 100. companyId aset = pemilik (menampung sisa pembulatan).
+model AsetPorsi {
+  id        String  @id @default(cuid())
+  asetId    String
+  aset      Aset    @relation(fields: [asetId], references: [id], onDelete: Cascade)
+  companyId String
+  persen    Decimal @db.Decimal(9, 6)
 
-model PenyusutanAset {
-  id      String  @id @default(uuid()) @db.Char(36)
-  asetId  String  @db.Char(36)
-  aset    Aset    @relation(fields: [asetId], references: [id], onDelete: Cascade)
-  tahun   Int
-  bulan   Int // 1-12
-  nominal Decimal @db.Decimal(18, 2)
-
-  jurnalNeraca JurnalNeraca[]
-
-  createdAt DateTime @default(now())
-
-  @@unique([asetId, tahun, bulan])
-  @@index([tahun, bulan])
+  @@unique([asetId, companyId])
 }
 
-// ─── Riwayat Perubahan Aset ──────────────────────────────
-
-model AsetHistory {
-  id        String   @id @default(uuid()) @db.Char(36)
-  asetId    String   @db.Char(36)
-  aset      Aset     @relation(fields: [asetId], references: [id], onDelete: Cascade)
-  action    String   @default("UPDATE")
-  changes   Json
-  catatan   String?  @db.Text
-  createdAt DateTime @default(now())
-
-  @@index([asetId, createdAt])
+// Pengaturan Aset (Tahap 69 Langkah 1): kategori tetap dengan umur dan metode bawaan. Aset menyalin bawaan ini saat dibuat, lalu boleh ditimpa per aset.
+model KategoriAset {
+  id       String      @id @default(cuid())
+  nama     String      @unique
+  umurBulan Int        @default(60)
+  metode   MetodeSusut @default(GARIS_LURUS)
+  aktif    Boolean     @default(true)
+  urut     Int         @default(50)
+  catatan  String?     @db.Text
 }
 
-// ─── Categorization Rules ────────────────────────────────
-// Auto-kategorisasi baris yang tidak punya kategori.
+// Saldo awal buku company selain PT Contoh (lawan otomatis ke 3-3100). Saldo positif = sisi normal akun.
+model SaldoAwalCompany {
+  id        String  @id @default(cuid())
+  companyId String
+  bulan     String  @default("2026-06") @db.VarChar(7) // bulan mulai pembukuan company ini
+  company   Company @relation(fields: [companyId], references: [id])
+  akunKode  String
+  akun      Akun    @relation(fields: [akunKode], references: [kode])
+  saldo     Decimal @db.Decimal(18, 2)
+  catatan   String?
 
-model CategorizationRule {
-  id                        String            @id @default(uuid()) @db.Char(36)
-  keyword                   String // kata kunci pada deskripsi/nama transaksi
-  type                      UploadType // PEMASUKAN, PENGELUARAN, atau ASET
-  targetValue               String // nilai kategori/liniBisnis yang diset pada transaksi
-  kategoriTujuanId          String            @db.Char(36)
-  kategoriTujuan            KategoriTujuan    @relation("RuleTujuan", fields: [kategoriTujuanId], references: [id])
-  logikaPerhitungan         LogikaPerhitungan @default(TIDAK_BERPENGARUH)
-  kategoriTujuanTerdampakId String?           @db.Char(36)
-  kategoriTujuanTerdampak   KategoriTujuan?   @relation("RuleTerdampak", fields: [kategoriTujuanTerdampakId], references: [id])
-  priority                  Int               @default(0) // makin tinggi makin diutamakan
-  isActive                  Boolean           @default(true)
-  createdAt                 DateTime          @default(now())
-  updatedAt                 DateTime          @updatedAt
-
-  jurnalNeraca JurnalNeraca[]
-
-  @@index([type, isActive, priority])
-  @@index([kategoriTujuanId])
-  @@index([kategoriTujuanTerdampakId])
+  @@unique([companyId, akunKode])
 }
 
-// ─── Pindah Akun (transfer kas/bank) ─────────────────────
+// Jurnal Umum manual (Tahap 69 Langkah 5) = Koreksi yang diperluas: satu entri punya banyak baris debit/kredit (KoreksiBaris) dan lini pemilik.
+// Koreksi lama (satu akun debit + satu akun kredit + nominal) tetap berlaku bila entri tidak punya baris.
+model Koreksi {
+  id             String         @id @default(cuid())
+  tanggal        DateTime       @db.Date
+  periode        String // "2026-06"
+  uraian         String
+  akunDebitKode  String? // bentuk lama (tanpa baris)
+  akunDebit      Akun?          @relation("KoreksiDebit", fields: [akunDebitKode], references: [kode], onDelete: Restrict)
+  akunKreditKode String? // bentuk lama (tanpa baris)
+  akunKredit     Akun?          @relation("KoreksiKredit", fields: [akunKreditKode], references: [kode], onDelete: Restrict)
+  nominal        Decimal?       @db.Decimal(18, 2) // bentuk lama
+  alasan         String         @db.Text // wajib
+  createdAt      DateTime       @default(now())
+  companyId      String // lini pemilik entri; koreksi lama = PT Contoh
+  aturanId       String? // bila diisi: baris laba rugi dibagi menurut aturan alokasi
+  baris          KoreksiBaris[]
 
-model PindahAkun {
-  id             String   @id @default(uuid()) @db.Char(36)
-  tanggal        DateTime @db.Date
-  dariAkun       String
-  mataUangAsal   String   @default("IDR") @db.VarChar(3)
-  keAkun         String
-  mataUangTujuan String   @default("IDR") @db.VarChar(3)
-  nominal        Decimal  @db.Decimal(18, 2)
-  nominalTujuan  Decimal? @db.Decimal(18, 2) // bila beda mata uang
-  catatan        String?  @db.Text
-  fingerprint    String?  @unique
+  @@index([periode])
+  @@index([companyId, periode])
+}
 
-  uploadBatchId String      @db.Char(36)
-  uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+model KoreksiBaris {
+  id         String   @id @default(cuid())
+  koreksiId  String
+  koreksi    Koreksi  @relation(fields: [koreksiId], references: [id], onDelete: Cascade)
+  urut       Int      @default(1)
+  akunKode   String
+  akun       Akun     @relation("KoreksiBarisAkun", fields: [akunKode], references: [kode])
+  debit      Decimal  @default(0) @db.Decimal(18, 2)
+  kredit     Decimal  @default(0) @db.Decimal(18, 2)
+  keterangan String?
 
-  jurnalNeraca JurnalNeraca[]
+  @@index([koreksiId])
+}
 
-  createdAt DateTime @default(now())
+// ---------------------------------------------------------------- hasil turunan (dibuat oleh mesin)
 
+model Jurnal {
+  id        String       @id @default(cuid())
+  periode   String // "2026-06"
+  nomor     String // "PTG-001", urut per periode
+  tanggal   DateTime     @db.Date
+  uraian    String
+  sumber    SumberJurnal
+  sumberId  String? // id baris sumber (Transaksi, Faktur, Koreksi, dst.)
+  dibekukan Boolean      @default(false) // true saat periode dikunci: tidak dihitung ulang
+  createdAt DateTime     @default(now())
+  companyId String // buku company pemilik jurnal ini
+  alokasi   String? // nama aturan/alasan bila jurnal ini memuat hasil pembagian
+  company   Company      @relation(fields: [companyId], references: [id])
+
+  baris JurnalBaris[]
+
+  @@unique([periode, nomor])
+  @@index([companyId, periode])
+  @@index([periode, sumber])
   @@index([tanggal])
-  @@index([dariAkun])
-  @@index([keAkun])
-  @@index([uploadBatchId])
 }
 
-// ─── Liabilitas (kewajiban / hutang) ─────────────────────
+model JurnalBaris {
+  alokasi  Decimal  @default(0) @db.Decimal(18, 2) // bagian nilai baris ini yang berasal dari alokasi
+  id       String  @id @default(cuid())
+  jurnalId String
+  jurnal   Jurnal  @relation(fields: [jurnalId], references: [id], onDelete: Cascade)
+  urut     Int     @default(1)
+  akunKode String
+  akun     Akun    @relation(fields: [akunKode], references: [kode])
+  debit    Decimal @default(0) @db.Decimal(18, 2)
+  kredit   Decimal @default(0) @db.Decimal(18, 2)
+  proyekId String? // dasar Kertas Kerja Proyek: PDP, Uang Muka, Piutang per proyek
+  proyek   Proyek? @relation(fields: [proyekId], references: [id])
 
-model Liabilitas {
-  id           String           @id @default(uuid()) @db.Char(36)
-  tanggal      DateTime         @db.Date
-  nama         String
-  kategori     String // Hutang Usaha, Hutang Bank, Hutang Perorangan, dll
-  pihakPemberi String? // kreditor / vendor / pihak ketiga
-  noReferensi  String? // no. perjanjian / invoice
-  jatuhTempo   DateTime?        @db.Date
-  nominal      Decimal          @db.Decimal(18, 2)
-  terbayar     Decimal          @default(0) @db.Decimal(18, 2)
-  // sisa = nominal - terbayar (dihitung, tidak disimpan)
-  bungaPersen  Decimal?         @db.Decimal(7, 4)
-  mataUang     String           @default("IDR") @db.VarChar(3)
-  status       LiabilitasStatus @default(BELUM_LUNAS)
-  catatan      String?          @db.Text
-  // SHA-256 (nama | kategori | pihakPemberi | noReferensi); file Liabilitas hanya acuan, baris yang sama tidak dijurnal ulang
-  kunciAcuan   String?          @unique @db.Char(64)
+  @@index([akunKode])
+  @@index([proyekId])
+  @@index([jurnalId])
+}
 
-  uploadBatchId String      @db.Char(36)
-  uploadBatch   UploadBatch @relation(fields: [uploadBatchId], references: [id], onDelete: Cascade)
+// ---------------------------------------------------------------- persediaan dan penjualan (Tahap D-E)
 
-  jurnalNeraca JurnalNeraca[]
+// Produk milik satu company. tipe: BELI (dibeli jadi, HPP rata-rata tertimbang dari nota), BOM (dirakit dari bahan; HPP = jumlah bahan x biaya rata-rata bahan),
+// STANDAR (HPP = jumlah x biayaStandar tanpa melihat stok).
+model Produk {
+  id           String   @id @default(cuid())
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id])
+  sku          String
+  nama         String   @db.VarChar(500)
+  tipe         String   @default("BELI")
+  biayaStandar Decimal? @db.Decimal(18, 2)
+  satuan       String   @default("pcs")
+  aktif        Boolean  @default(true)
+  catatan      String?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  // Data katalog dari berkas unggahan (tidak dijurnal; HPP akuntansi tetap dari nota dan penjualan)
+  varian    String?   @db.VarChar(500)
+  kategori  String?
+  pemasok   String?   @db.Text
+  lokasi    String?
+  hargaJual Decimal?  @db.Decimal(18, 2)
+  hpp       Decimal?  @db.Decimal(18, 2)
+  stok      Decimal?  @db.Decimal(18, 4)
+  stokPer   DateTime?
+  induk     Boolean   @default(false) // induk varian: tidak ikut dijumlahkan
 
+  bom       BomItem[]        @relation("BomProduk")
+  dipakaiDi BomItem[]        @relation("BomBahan")
+  notaBaris NotaBaris[]
+  penjualan PenjualanBaris[]
+
+  @@unique([companyId, sku])
+}
+
+model BomItem {
+  id       String  @id @default(cuid())
+  produkId String
+  produk   Produk  @relation("BomProduk", fields: [produkId], references: [id], onDelete: Cascade)
+  bahanId  String
+  bahan    Produk  @relation("BomBahan", fields: [bahanId], references: [id])
+  qty      Decimal @db.Decimal(18, 4)
+
+  @@unique([produkId, bahanId])
+}
+
+// Nota pembelian: baris BARANG (qty x harga) dan baris BIAYA (ongkir, admin, pajak, diskon negatif). Total nota = nominal SIGMA.
+model NotaPembelian {
+  id          String      @id @default(cuid())
+  companyId   String
+  company     Company     @relation(fields: [companyId], references: [id])
+  tanggal     DateTime    @db.Date
+  nomor       String
+  pemasok     String?
+  totalNota   Decimal     @db.Decimal(18, 2)
+  transaksiId String?     @unique
+  transaksi   Transaksi?  @relation(fields: [transaksiId], references: [id])
+  catatan     String?
+  createdAt   DateTime    @default(now())
+  baris       NotaBaris[]
+
+  @@unique([companyId, nomor])
   @@index([tanggal])
-  @@index([kategori])
-  @@index([status, jatuhTempo])
-  @@index([uploadBatchId])
 }
 
-// ─── Jurnal Mutasi Neraca (buku besar penyeimbang) ───────
-// Satu kejadian = satu `grupId` berisi baris UTAMA (mis. Kas) + SEKUNDER (akun terdampak).
-// Invarian (ditegakkan di service): per grupId, SUM(DEBIT) = SUM(KREDIT).
-// Saldo: ASET = D - K; LIABILITAS & EKUITAS = K - D (lihat KategoriTujuan.saldoNormal).
-// Tepat satu FK sumber terisi, kecuali SALDO_AWAL / ADJUSTMENT (semua null).
+model NotaBaris {
+  id       String        @id @default(cuid())
+  notaId   String
+  nota     NotaPembelian @relation(fields: [notaId], references: [id], onDelete: Cascade)
+  jenis    String // BARANG | BIAYA
+  produkId String?
+  produk   Produk?       @relation(fields: [produkId], references: [id])
+  uraian   String
+  qty      Decimal?      @db.Decimal(18, 4)
+  harga    Decimal       @db.Decimal(18, 2) // BARANG: harga satuan; BIAYA: jumlah
+  jumlah   Decimal       @db.Decimal(18, 2)
 
-model JurnalNeraca {
-  id               String         @id @default(uuid()) @db.Char(36)
-  grupId           String         @db.Char(36)
-  tanggal          DateTime       @db.Date
-  kategoriTujuanId String         @db.Char(36)
-  kategoriTujuan   KategoriTujuan @relation(fields: [kategoriTujuanId], references: [id])
-  nominal          Decimal        @db.Decimal(18, 2)
-  posisi           PosisiMutasi
-  jenisEfek        JenisEfek      @default(UTAMA)
-  sumber           SumberJurnal   @default(ADJUSTMENT)
-  deskripsi        String?
+  @@index([notaId])
+}
 
-  pemasukanId String?    @db.Char(36)
-  pemasukan   Pemasukan? @relation(fields: [pemasukanId], references: [id], onDelete: Cascade)
+model PenjualanBaris {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id])
+  tanggal     DateTime @db.Date
+  noPesanan   String?
+  channel     String?
+  produkId    String?
+  produk      Produk?  @relation(fields: [produkId], references: [id])
+  skuMentah   String
+  namaMentah  String?
+  qty         Decimal  @db.Decimal(18, 4)
+  hargaSatuan Decimal  @db.Decimal(18, 2)
+  jumlah      Decimal  @db.Decimal(18, 2)
+  batch       String?
+  createdAt   DateTime @default(now())
 
-  pengeluaranId String?      @db.Char(36)
-  pengeluaran   Pengeluaran? @relation(fields: [pengeluaranId], references: [id], onDelete: Cascade)
+  @@index([companyId, tanggal])
+  @@index([batch])
+}
 
-  pindahAkunId String?     @db.Char(36)
-  pindahAkun   PindahAkun? @relation(fields: [pindahAkunId], references: [id], onDelete: Cascade)
-
-  liabilitasId String?     @db.Char(36)
-  liabilitas   Liabilitas? @relation(fields: [liabilitasId], references: [id], onDelete: Cascade)
-
-  asetId String? @db.Char(36)
-  aset   Aset?   @relation(fields: [asetId], references: [id], onDelete: Cascade)
-
-  penyusutanId String?         @db.Char(36)
-  penyusutan   PenyusutanAset? @relation(fields: [penyusutanId], references: [id], onDelete: Cascade)
-
-  categorizationRuleId String?             @db.Char(36)
-  categorizationRule   CategorizationRule? @relation(fields: [categorizationRuleId], references: [id], onDelete: SetNull)
-
+model PemetaanKolom {
+  id        String   @id @default(cuid())
+  jenis     String
+  sidik     String
+  nama      String?
+  peta      String   @db.Text
   createdAt DateTime @default(now())
 
-  @@index([grupId])
-  @@index([kategoriTujuanId, tanggal])
-  @@index([tanggal, sumber])
-  @@index([pemasukanId])
-  @@index([pengeluaranId])
-  @@index([pindahAkunId])
-  @@index([liabilitasId])
-  @@index([asetId])
-  @@index([penyusutanId])
+  @@unique([jenis, sidik])
+}
+
+// ---------------------------------------------------------------- V3: sistem umum
+
+// Mesin hanya mengenal PERAN; tiap pemasangan menunjuk akunnya sendiri. companyId "" = bawaan semua lini.
+model PeranAkun {
+  id        String @id @default(cuid())
+  companyId String @default("")
+  peran     String
+  akunKode  String
+  akun      Akun   @relation(fields: [akunKode], references: [kode])
+
+  @@unique([companyId, peran])
+}
+
+model Pengguna {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  nama      String
+  sandiHash String
+  peran     String   @default("PENCATAT") // ADMIN | PENCATAT
+  aktif     Boolean  @default(true)
+  createdAt DateTime @default(now())
+  sesi      Sesi[]
+}
+
+model Sesi {
+  id          String   @id // sha256 dari token cookie
+  penggunaId  String
+  pengguna    Pengguna @relation(fields: [penggunaId], references: [id], onDelete: Cascade)
+  kedaluwarsa DateTime
+  createdAt   DateTime @default(now())
+}
+
+model LogPerubahan {
+  id       String   @id @default(cuid())
+  waktu    DateTime @default(now())
+  username String
+  metode   String
+  jalur    String
+
+  @@index([waktu])
+}
+
+// Satu mekanisme untuk semua yang dipakai bersama.
+model AturanAlokasi {
+  id    String          @id @default(cuid())
+  nama  String          @unique
+  dasar String          @default("PERSEN") // PERSEN | PENDAPATAN
+  mulai String          @default("") // bulan mulai berlaku "yyyy-mm"; kosong = selalu
+  aktif Boolean         @default(true)
+  porsi AlokasiPorsi[]
+  kamus KamusKategori[]
+  sewa  Sewa[]
+}
+
+model AlokasiPorsi {
+  id        String        @id @default(cuid())
+  aturanId  String
+  aturan    AturanAlokasi @relation(fields: [aturanId], references: [id], onDelete: Cascade)
+  companyId String
+  persen    Decimal       @default(0) @db.Decimal(9, 6)
+  urut      Int           @default(0) // lini terakhir menerima sisa pembulatan
+
+  @@unique([aturanId, companyId])
+}
+
+model Sewa {
+  id        String         @id @default(cuid())
+  nama      String
+  mulai     String // "yyyy-mm"
+  bulan     Int
+  total     Decimal        @db.Decimal(18, 2)
+  companyId String // pemegang kontrak
+  aturanId  String?
+  aturan    AturanAlokasi? @relation(fields: [aturanId], references: [id])
+  catatan   String?
+  akunBayar String? // akun sumber pembayaran di muka; kosong = modal pemilik
+}
+
+model TutupBuku {
+  id         String   @id @default(cuid())
+  companyId  String
+  tahun      Int
+  laba       Decimal  @db.Decimal(18, 2)
+  oleh       String   @default("")
+  dibuatPada DateTime @default(now())
+
+  @@unique([companyId, tahun])
 }

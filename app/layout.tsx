@@ -1,42 +1,37 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
-import AppShell from "./components/AppShell";
-import SidebarNav from "./components/SidebarNav";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+import "./globals.css";
+import PenyediaLiniServer from "@/components/PenyediaLiniServer";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
 
 export const metadata: Metadata = {
-  title: "SIGMA Ichibot",
-  description: "Sistem Informasi Managerial & Administrasi Ichibot",
+  title: "Pembukuan | Dashboard Keuangan",
+  description: "Pembukuan multi lini bisnis.",
 };
 
-// Terapkan tema tersimpan sebelum hidrasi agar tidak berkedip.
-const themeScript = `try{if(localStorage.getItem("theme")==="light")document.documentElement.classList.add("light")}catch(e){}`;
+// Daftar lini dibaca dari database pada tiap permintaan.
+export const dynamic = "force-dynamic";
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
       lang="id"
-      suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      data-scroll-behavior="smooth"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
-      <body>
-        <AppShell
-          nav={
-            <Suspense fallback={<p className="px-4 text-sm text-muted">Memuat…</p>}>
-              <SidebarNav />
-            </Suspense>
-          }
-        >
-          {children}
-        </AppShell>
-      </body>
+      <body className="min-h-full bg-canvas text-ink" suppressHydrationWarning><PenyediaLiniServer>{children}</PenyediaLiniServer></body>
     </html>
   );
 }
